@@ -27,3 +27,8 @@ coverage/
 *.db
 *.db-journal
 next-env.d.ts
+
+# PR reviewer inputs and output
+pr.diff
+pr-info.md
+review.md
