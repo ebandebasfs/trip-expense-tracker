@@ -147,3 +147,5 @@ node .claude/hooks/session-log.mjs --transcript <path-to-session.jsonl>
 To exclude a session, add its full session id (one per line, `#` for comments) to `.claude/hooks/session-log.ignore`; its log is removed on the next run.
 
 If logs stop appearing, check `docs/activities-outputs/session-logs/.hook-errors.log`, or run the hook with `SESSION_LOG_DEBUG=1` set to print errors.
+
+Throwaway line to test /open-pr. This branch is never merged.
