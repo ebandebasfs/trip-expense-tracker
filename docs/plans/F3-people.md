@@ -130,3 +130,4 @@ Code review also needed for the unit-tested rows:
 - 2026-11-19: Duplicate race → a database unique violation maps to `name_taken` (409). Reason: the spec's edge case for two tabs adding the same name.
 - 2026-11-19: Migration F3.T2 → needs a person to read and approve before merge. Reason: project rules list database migrations.
 - 2026-11-19: Plan approved by the user. Status set to Approved.
+- 2026-12-02: PR review → the People heading moved from PeopleList to the trip page, and the page shows the add form above the list, as the spec's user flow says. Reason: the T11 build put the form below the list. PeopleList takes a headingRef so focus after a removal still goes to the People heading (F3.AC8).
