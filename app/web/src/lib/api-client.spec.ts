@@ -398,4 +398,125 @@ describe('api-client', () => {
       message: GENERIC_ERROR_MESSAGE,
     });
   });
+
+  it('F4.AC16 listExpenses gets /api/trips/:id/expenses same-origin and returns the expenses with integer cents', async () => {
+    const expenses = [
+      {
+        id: 'e2',
+        description: 'Taxi',
+        amount_cents: 9000,
+        payer: { id: 'p1', name: 'Sam' },
+        shares: [
+          { person_id: 'p2', name: 'Alex', share_cents: 4500 },
+          { person_id: 'p3', name: 'Jo', share_cents: 4500 },
+        ],
+      },
+      {
+        id: 'e1',
+        description: 'Lunch',
+        amount_cents: 1000,
+        payer: { id: 'p2', name: 'Alex' },
+        shares: [{ person_id: 'p2', name: 'Alex', share_cents: 1000 }],
+      },
+    ];
+    const { client, fetchImpl } = setup(fakeResponse(200, { expenses }));
+
+    const listed = await client.listExpenses('trip-1');
+    expect(listed).toEqual(expenses);
+    expect(listed).not.toHaveProperty('expenses');
+    for (const expense of listed) {
+      expect(Number.isInteger(expense.amount_cents)).toBe(true);
+      for (const share of expense.shares) {
+        expect(Number.isInteger(share.share_cents)).toBe(true);
+      }
+    }
+
+    expect(fetchImpl).toHaveBeenCalledWith(
+      '/api/trips/trip-1/expenses',
+      expect.objectContaining({ method: 'GET', credentials: 'same-origin', body: undefined }),
+    );
+  });
+
+  it('F4.AC13 a 401 from listExpenses with no session sends the visitor to Log in with no message', async () => {
+    const { client, redirectToLogin } = setup(fakeResponse(401, { message: 'Unauthorized', statusCode: 401 }));
+
+    await expect(client.listExpenses('trip-1')).rejects.toMatchObject({
+      status: 401,
+      sessionExpired: true,
+      message: '',
+    });
+    expect(redirectToLogin).toHaveBeenCalledTimes(1);
+  });
+
+  it('F4.AC1 addExpense posts the description, amount text, payer and participants same-origin and returns the expense', async () => {
+    const expense = {
+      id: 'e1',
+      description: 'Lunch',
+      amount_cents: 1250,
+      payer: { id: 'p1', name: 'Sam' },
+      shares: [{ person_id: 'p1', name: 'Sam', share_cents: 1250 }],
+    };
+    const { client, fetchImpl } = setup(fakeResponse(201, { expense }));
+
+    const added = await client.addExpense('trip-1', {
+      description: 'Lunch',
+      amount: '12.50',
+      payer_id: 'p1',
+      participant_ids: ['p1'],
+    });
+    expect(added).toEqual(expense);
+    expect(added).not.toHaveProperty('expense');
+
+    expect(fetchImpl).toHaveBeenCalledWith(
+      '/api/trips/trip-1/expenses',
+      expect.objectContaining({
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          description: 'Lunch',
+          amount: '12.50',
+          payer_id: 'p1',
+          participant_ids: ['p1'],
+        }),
+      }),
+    );
+  });
+
+  it('F4.AC2 a 400 description_required from addExpense rejects with the server code', async () => {
+    const { client } = setup(fakeResponse(400, { error: 'description_required' }));
+
+    await expect(
+      client.addExpense('trip-1', { description: '  ', amount: '1', payer_id: 'p1', participant_ids: ['p1'] }),
+    ).rejects.toMatchObject({ status: 400, message: 'description_required', field: null });
+  });
+
+  it('F4.AC3 a 400 amount_too_many_decimals from addExpense rejects with the server code', async () => {
+    const { client } = setup(fakeResponse(400, { error: 'amount_too_many_decimals' }));
+
+    await expect(
+      client.addExpense('trip-1', { description: 'Lunch', amount: '12.345', payer_id: 'p1', participant_ids: ['p1'] }),
+    ).rejects.toMatchObject({ status: 400, message: 'amount_too_many_decimals' });
+  });
+
+  it('F4.AC10 deleteExpense sends DELETE to /api/trips/:id/expenses/:expenseId same-origin and accepts a 204', async () => {
+    const { client, fetchImpl } = setup(fakeResponse(204));
+
+    await expect(client.deleteExpense('trip-1', 'e1')).resolves.toBeUndefined();
+
+    expect(fetchImpl).toHaveBeenCalledWith(
+      '/api/trips/trip-1/expenses/e1',
+      expect.objectContaining({ method: 'DELETE', credentials: 'same-origin' }),
+    );
+  });
+
+  it('F4.AC11 a 404 not_found from deleteExpense rejects with the server code', async () => {
+    const { client, redirectToLogin } = setup(fakeResponse(404, { error: 'not_found' }));
+
+    await expect(client.deleteExpense('trip-1', 'e9')).rejects.toMatchObject({
+      status: 404,
+      message: 'not_found',
+    });
+    expect(redirectToLogin).not.toHaveBeenCalled();
+  });
 });

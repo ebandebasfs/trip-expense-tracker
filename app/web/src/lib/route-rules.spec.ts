@@ -8,6 +8,10 @@ describe('route-rules', () => {
     },
   );
 
+  it('F4.AC13 a logged-out visitor on a trip\'s expenses goes to Log in', () => {
+    expect(routeFor('/trips/abc/expenses', false)).toBe(LOGIN_PATH);
+  });
+
   it('F1.AC10 a logged-out visitor on a path that only starts with /trips is not redirected', () => {
     expect(routeFor('/tripsfoo', false)).toBeNull();
   });
