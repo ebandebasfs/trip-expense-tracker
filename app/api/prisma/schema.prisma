@@ -38,6 +38,7 @@ model Trip {
   // UTC, set on insert.
   createdAt DateTime @default(now())
   people    Person[]
+  expenses  Expense[]
 
   @@index([userId])
 }
@@ -52,7 +53,42 @@ model Person {
   nameKey   String
   // UTC, set on insert. Sort key for the list.
   createdAt DateTime @default(now())
+  // Foreign keys from expenses and expense_shares use NoAction, not Cascade or Restrict.
+  // A person with an expense or share cannot be deleted (F3.R10). See the F4 Decisions log.
+  expensesPaid  Expense[]
+  expenseShares ExpenseShare[]
 
   @@unique([tripId, nameKey])
   @@index([tripId])
+}
+
+model Expense {
+  id          String         @id @default(uuid())
+  tripId      String
+  trip        Trip           @relation(fields: [tripId], references: [id], onDelete: Cascade)
+  // Trimmed description, stored as typed. 1 to 100 characters, checked in the domain.
+  description String
+  // Whole cents. Always an integer, never a floating-point number.
+  amountCents Int
+  payerId     String
+  payer       Person         @relation(fields: [payerId], references: [id], onDelete: NoAction)
+  // UTC, set on insert.
+  createdAt   DateTime       @default(now())
+  shares      ExpenseShare[]
+
+  @@index([tripId])
+  @@map("expenses")
+}
+
+model ExpenseShare {
+  expenseId  String
+  expense    Expense @relation(fields: [expenseId], references: [id], onDelete: Cascade)
+  personId   String
+  person     Person  @relation(fields: [personId], references: [id], onDelete: NoAction)
+  // Whole cents. The shares of one expense add up to its amountCents.
+  shareCents Int
+
+  @@id([expenseId, personId])
+  @@index([personId])
+  @@map("expense_shares")
 }
