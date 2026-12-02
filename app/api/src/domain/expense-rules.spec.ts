@@ -1,6 +1,40 @@
-import { checkDescription, parseAmount } from './expense-rules';
+import { checkDescription, parseAmount, sortExpensesNewestFirst } from './expense-rules';
 
 describe('expense rules', () => {
+  describe('newest first sort', () => {
+    it('F4.AC9 puts the most recently added expense first', () => {
+      const older = { id: 'a', createdAt: new Date('2026-01-01T10:00:00Z') };
+      const newer = { id: 'b', createdAt: new Date('2026-01-02T10:00:00Z') };
+
+      const sorted = sortExpensesNewestFirst([older, newer]);
+
+      expect(sorted.map((e) => e.id)).toEqual(['b', 'a']);
+    });
+
+    it('F4.AC9 breaks equal creation times by ID, descending', () => {
+      const same = new Date('2026-01-01T10:00:00Z');
+
+      const sorted = sortExpensesNewestFirst([
+        { id: 'expense-1', createdAt: same },
+        { id: 'expense-3', createdAt: same },
+        { id: 'expense-2', createdAt: same },
+      ]);
+
+      expect(sorted.map((e) => e.id)).toEqual(['expense-3', 'expense-2', 'expense-1']);
+    });
+
+    it('F4.AC9 returns a copy and leaves the input order unchanged', () => {
+      const input = [
+        { id: 'a', createdAt: new Date('2026-01-01T10:00:00Z') },
+        { id: 'b', createdAt: new Date('2026-01-02T10:00:00Z') },
+      ];
+
+      sortExpensesNewestFirst(input);
+
+      expect(input.map((e) => e.id)).toEqual(['a', 'b']);
+    });
+  });
+
   describe('description checks', () => {
     const repeat = (char: string, count: number) => char.repeat(count);
 

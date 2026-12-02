@@ -219,4 +219,91 @@ describe('ExpensesService', () => {
     await expect(attempt).rejects.not.toBeInstanceOf(ExpenseError);
     expect(repo.expenses).toHaveLength(0);
   });
+
+  describe('list', () => {
+    it('F4.AC9 returns the trip expenses newest added first, with payer and shares', async () => {
+      const first = await service.add(OWNER, TRIP, { ...validInput, description: 'First' });
+      const second = await service.add(OWNER, TRIP, {
+        description: 'Second',
+        amount: '10.00',
+        payer_id: BEN.id,
+        participant_ids: [ANA.id, CHI.id],
+      });
+      // The fake stamps every row with the same time, so set the creation times here.
+      repo.expenses.find((e) => e.id === first.id)!.createdAt = new Date('2026-01-01T10:00:00Z');
+      repo.expenses.find((e) => e.id === second.id)!.createdAt = new Date('2026-01-02T10:00:00Z');
+
+      const listed = await service.list(OWNER, TRIP);
+
+      expect(listed.map((e) => e.description)).toEqual(['Second', 'First']);
+      expect(listed[0].payer).toEqual({ id: BEN.id, name: 'Ben' });
+      expect(listed[0].amountCents).toBe(1000);
+      expect(listed[0].shares).toEqual([
+        { personId: ANA.id, name: 'Ana', shareCents: 500 },
+        { personId: CHI.id, name: 'Chi', shareCents: 500 },
+      ]);
+      expect(listed[1].payer).toEqual({ id: ANA.id, name: 'Ana' });
+      expect(listed[1].shares).toHaveLength(3);
+    });
+
+    it('F4.AC9 returns an empty list when the trip has no expenses', async () => {
+      await expect(service.list(OWNER, TRIP)).resolves.toEqual([]);
+    });
+
+    it('F4.AC9 throws not_found for a trip the user does not own', async () => {
+      await service.add(OWNER, TRIP, validInput);
+
+      await expect(service.list('someone-else', TRIP)).rejects.toMatchObject({
+        code: 'not_found',
+      });
+    });
+  });
+
+  describe('remove', () => {
+    it('F4.AC10 confirmed deletion calls the repository once with the trip ID and expense ID', async () => {
+      const saved = await service.add(OWNER, TRIP, validInput);
+      const spy = jest.spyOn(repo, 'deleteForOwner');
+
+      await service.remove(OWNER, TRIP, saved.id);
+
+      expect(spy).toHaveBeenCalledTimes(1);
+      expect(spy).toHaveBeenCalledWith(OWNER, TRIP, saved.id);
+      expect(repo.expenses).toHaveLength(0);
+    });
+
+    it('F4.AC11 throws not_found for an expense ID that is not on the requested trip', async () => {
+      repo.addTrip('trip-2', OWNER, [ANA]);
+      const otherTrip = await service.add(OWNER, 'trip-2', {
+        description: 'Other trip',
+        amount: '5.00',
+        payer_id: ANA.id,
+        participant_ids: [ANA.id],
+      });
+      const spy = jest.spyOn(repo, 'deleteForOwner');
+
+      await expect(service.remove(OWNER, TRIP, otherTrip.id)).rejects.toMatchObject({
+        code: 'not_found',
+      });
+      expect(spy).toHaveBeenCalledTimes(1);
+      expect(repo.expenses.map((e) => e.id)).toEqual([otherTrip.id]);
+    });
+
+    it('F4.AC11 throws not_found when the expense was already deleted in another tab', async () => {
+      const saved = await service.add(OWNER, TRIP, validInput);
+      await service.remove(OWNER, TRIP, saved.id);
+
+      await expect(service.remove(OWNER, TRIP, saved.id)).rejects.toMatchObject({
+        code: 'not_found',
+      });
+    });
+
+    it('F4.AC10 throws not_found and deletes nothing for a trip the user does not own', async () => {
+      const saved = await service.add(OWNER, TRIP, validInput);
+
+      await expect(service.remove('someone-else', TRIP, saved.id)).rejects.toMatchObject({
+        code: 'not_found',
+      });
+      expect(repo.expenses).toHaveLength(1);
+    });
+  });
 });

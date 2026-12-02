@@ -1,3 +1,5 @@
+import { sortNewestFirst } from './trip-rules';
+
 export const DESCRIPTION_MAX_LENGTH = 100;
 export const AMOUNT_MAX_CENTS = 100000000; // 1,000,000.00
 
@@ -76,4 +78,14 @@ export function parseAmount(text: string): ParseAmountResult {
     return { error: 'amount_too_large' };
   }
   return { cents };
+}
+
+/**
+ * Returns a copy of the expenses ordered by creation time, newest added first,
+ * with ties broken by ID, descending (F4.R7). Same tie rule as the trip list (F2.R6).
+ */
+export function sortExpensesNewestFirst<T extends { id: string; createdAt: Date }>(
+  expenses: readonly T[],
+): T[] {
+  return sortNewestFirst(expenses);
 }

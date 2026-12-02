@@ -1,5 +1,11 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { AmountError, checkDescription, DescriptionError, parseAmount } from '../domain/expense-rules';
+import {
+  AmountError,
+  checkDescription,
+  DescriptionError,
+  parseAmount,
+  sortExpensesNewestFirst,
+} from '../domain/expense-rules';
 import { orderByTripOrder, splitEqually } from '../domain/split';
 import { type ExpenseRecord, type ExpenseRepository } from './expense.repository';
 
@@ -95,5 +101,29 @@ export class ExpensesService {
       throw new ExpenseError('not_found');
     }
     return saved;
+  }
+
+  /**
+   * Lists a trip's expenses newest added first, with payer and shares (F4.R7, F4.R11).
+   * Throws ExpenseError('not_found') when the trip is not the user's.
+   */
+  async list(userId: string, tripId: string): Promise<ExpenseRecord[]> {
+    const expenses = await this.expenses.listForOwner(userId, tripId);
+    if (expenses === null) {
+      throw new ExpenseError('not_found');
+    }
+    return sortExpensesNewestFirst(expenses);
+  }
+
+  /**
+   * Deletes an expense and its shares on a trip the user owns (F4.R8, F4.R11).
+   * The confirmation step is in the UI (F4.R9). Throws ExpenseError('not_found')
+   * when the trip or expense is not the user's, or is not on this trip.
+   */
+  async remove(userId: string, tripId: string, expenseId: string): Promise<void> {
+    const result = await this.expenses.deleteForOwner(userId, tripId, expenseId);
+    if (result === 'not_found') {
+      throw new ExpenseError('not_found');
+    }
   }
 }
