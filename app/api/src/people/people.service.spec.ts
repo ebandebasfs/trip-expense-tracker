@@ -1,6 +1,17 @@
+import { Logger } from '@nestjs/common';
 import { personNameKey } from '../domain/person-rules';
+import { NestPeopleLogger, type PeopleLogEvent, type PeopleLogger } from './people-logger';
 import { NameTakenError, type PersonRecord, type PersonRepository, type RemovePersonResult } from './person.repository';
 import { PeopleService, PersonError } from './people.service';
+
+/** Fake PeopleLogger that records every call. */
+class FakePeopleLogger implements PeopleLogger {
+  readonly events: PeopleLogEvent[] = [];
+
+  log(event: PeopleLogEvent): void {
+    this.events.push({ ...event });
+  }
+}
 
 interface StoredPerson {
   record: PersonRecord;
@@ -89,13 +100,15 @@ describe('PeopleService', () => {
   const TRIP_B = 'trip-b';
 
   let repo: FakePersonRepository;
+  let logger: FakePeopleLogger;
   let service: PeopleService;
 
   beforeEach(() => {
     repo = new FakePersonRepository();
     repo.addTrip(TRIP_A, OWNER);
     repo.addTrip(TRIP_B, OWNER);
-    service = new PeopleService(repo);
+    logger = new FakePeopleLogger();
+    service = new PeopleService(repo, logger);
   });
 
   describe('add', () => {
@@ -258,5 +271,77 @@ describe('PeopleService', () => {
 
     expect(personNameKey('SAM')).toBe(personNameKey('Sam'));
     await expect(service.add(OWNER, TRIP_A, 'SAM')).rejects.toMatchObject({ code: 'name_taken' });
+  });
+
+  describe('logging', () => {
+    const SECRET_NAME = 'Zanzibar Quokka';
+    const ALLOWED_KEYS = ['action', 'personId', 'tripId', 'userId'];
+
+    it('F3.AC18 logs list, add, name-taken, not-found, remove and in-use events with IDs only', async () => {
+      const ana = await service.add(OWNER, TRIP_A, 'Ana');
+      await service.list(OWNER, TRIP_A);
+      await expect(service.add(OWNER, TRIP_A, 'ana')).rejects.toMatchObject({ code: 'name_taken' });
+      await expect(service.list(OTHER, TRIP_A)).rejects.toMatchObject({ code: 'not_found' });
+      await expect(service.add(OTHER, TRIP_A, 'Bo')).rejects.toMatchObject({ code: 'not_found' });
+      await expect(service.remove(OTHER, TRIP_A, ana.id)).rejects.toMatchObject({ code: 'not_found' });
+      repo.inUseIds.add(ana.id);
+      await expect(service.remove(OWNER, TRIP_A, ana.id)).rejects.toMatchObject({ code: 'person_in_use' });
+      repo.inUseIds.delete(ana.id);
+      await service.remove(OWNER, TRIP_A, ana.id);
+
+      expect(logger.events).toEqual([
+        { action: 'add', userId: OWNER, tripId: TRIP_A, personId: ana.id },
+        { action: 'list', userId: OWNER, tripId: TRIP_A },
+        { action: 'name_taken', userId: OWNER, tripId: TRIP_A },
+        { action: 'not_found', userId: OTHER, tripId: TRIP_A },
+        { action: 'not_found', userId: OTHER, tripId: TRIP_A },
+        { action: 'not_found', userId: OTHER, tripId: TRIP_A, personId: ana.id },
+        { action: 'in_use', userId: OWNER, tripId: TRIP_A, personId: ana.id },
+        { action: 'remove', userId: OWNER, tripId: TRIP_A, personId: ana.id },
+      ]);
+    });
+
+    it('F3.AC18 logs name_taken when the repository reports a racing duplicate', async () => {
+      repo.raceOnNextCreate = true;
+
+      await expect(service.add(OWNER, TRIP_A, 'Sam')).rejects.toMatchObject({ code: 'name_taken' });
+      expect(logger.events).toEqual([{ action: 'name_taken', userId: OWNER, tripId: TRIP_A }]);
+    });
+
+    it('F3.AC18 never puts a person name or the stored name key in any logged event', async () => {
+      const added = await service.add(OWNER, TRIP_A, SECRET_NAME);
+      await service.list(OWNER, TRIP_A);
+      await expect(service.add(OWNER, TRIP_A, SECRET_NAME.toUpperCase())).rejects.toBeInstanceOf(PersonError);
+      await service.remove(OWNER, TRIP_A, added.id);
+
+      expect(logger.events.length).toBeGreaterThan(0);
+      for (const event of logger.events) {
+        expect(Object.keys(event).sort().every((key) => ALLOWED_KEYS.includes(key))).toBe(true);
+      }
+      expect(JSON.stringify(logger.events)).not.toContain('Zanzibar');
+      expect(JSON.stringify(logger.events)).not.toContain('zanzibar');
+    });
+
+    it('F3.AC18 writes no person name in the Nest log line for each event', async () => {
+      const spy = jest.spyOn(Logger.prototype, 'log').mockImplementation(() => undefined);
+      try {
+        const adapter = new NestPeopleLogger();
+        const nestService = new PeopleService(repo, adapter);
+        const added = await nestService.add(OWNER, TRIP_A, SECRET_NAME);
+        await nestService.list(OWNER, TRIP_A);
+        await expect(nestService.add(OWNER, TRIP_A, SECRET_NAME)).rejects.toMatchObject({ code: 'name_taken' });
+        await nestService.remove(OWNER, TRIP_A, added.id);
+
+        const lines = spy.mock.calls.map((call) => String(call[0]));
+        expect(lines).toHaveLength(4);
+        for (const line of lines) {
+          expect(line).not.toContain('Zanzibar');
+          expect(line).toContain(`userId=${OWNER}`);
+          expect(line).toContain(`tripId=${TRIP_A}`);
+        }
+      } finally {
+        spy.mockRestore();
+      }
+    });
   });
 });

@@ -5,6 +5,7 @@ import {
   personNameKey,
   type PersonNameError,
 } from '../domain/person-rules';
+import { PEOPLE_LOGGER, type PeopleLogger } from './people-logger';
 import { NameTakenError, type PersonRepository } from './person.repository';
 
 /** Injection token for the PersonRepository interface. */
@@ -32,14 +33,19 @@ export interface PersonSummary {
 
 @Injectable()
 export class PeopleService {
-  constructor(@Inject(PERSON_REPOSITORY) private readonly people: PersonRepository) {}
+  constructor(
+    @Inject(PERSON_REPOSITORY) private readonly people: PersonRepository,
+    @Inject(PEOPLE_LOGGER) private readonly logger: PeopleLogger,
+  ) {}
 
   /** Lists the trip's people, oldest added first (F3.R7, F3.R8, F3.AC11). Throws not_found (F3.R14). */
   async list(userId: string, tripId: string): Promise<PersonSummary[]> {
     const records = await this.people.listForOwner(userId, tripId);
     if (records === null) {
+      this.logger.log({ action: 'not_found', userId, tripId });
       throw new PersonError('not_found');
     }
+    this.logger.log({ action: 'list', userId, tripId });
     return records.map((record) => ({ id: record.id, name: record.name }));
   }
 
@@ -51,6 +57,7 @@ export class PeopleService {
   async add(userId: string, tripId: string, rawName: string): Promise<PersonSummary> {
     const existing = await this.people.listForOwner(userId, tripId);
     if (existing === null) {
+      this.logger.log({ action: 'not_found', userId, tripId });
       throw new PersonError('not_found');
     }
 
@@ -62,17 +69,21 @@ export class PeopleService {
     const name = normalizePersonName(rawName);
     const nameKey = personNameKey(rawName);
     if (existing.some((record) => personNameKey(record.name) === nameKey)) {
+      this.logger.log({ action: 'name_taken', userId, tripId });
       throw new PersonError('name_taken');
     }
 
     try {
       const created = await this.people.createForOwner(userId, tripId, name, nameKey);
       if (created === null) {
+        this.logger.log({ action: 'not_found', userId, tripId });
         throw new PersonError('not_found');
       }
+      this.logger.log({ action: 'add', userId, tripId, personId: created.id });
       return { id: created.id, name: created.name };
     } catch (error) {
       if (error instanceof NameTakenError) {
+        this.logger.log({ action: 'name_taken', userId, tripId });
         throw new PersonError('name_taken');
       }
       throw error;
@@ -87,10 +98,13 @@ export class PeopleService {
   async remove(userId: string, tripId: string, personId: string): Promise<void> {
     const result = await this.people.removeForOwner(userId, tripId, personId);
     if (result === 'not_found') {
+      this.logger.log({ action: 'not_found', userId, tripId, personId });
       throw new PersonError('not_found');
     }
     if (result === 'in_use') {
+      this.logger.log({ action: 'in_use', userId, tripId, personId });
       throw new PersonError('person_in_use');
     }
+    this.logger.log({ action: 'remove', userId, tripId, personId });
   }
 }
