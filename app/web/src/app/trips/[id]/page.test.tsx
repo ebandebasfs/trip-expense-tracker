@@ -3,6 +3,7 @@ import {
   ApiError,
   GENERIC_ERROR_MESSAGE,
   apiClient,
+  type Expense,
   type Person,
   type Trip,
 } from '../../../lib/api-client';
@@ -24,6 +25,9 @@ jest.mock('../../../lib/api-client', () => {
       listPeople: jest.fn(),
       addPerson: jest.fn(),
       removePerson: jest.fn(),
+      listExpenses: jest.fn(),
+      addExpense: jest.fn(),
+      deleteExpense: jest.fn(),
     },
   };
 });
@@ -33,6 +37,9 @@ const client = apiClient as unknown as {
   listPeople: jest.Mock;
   addPerson: jest.Mock;
   removePerson: jest.Mock;
+  listExpenses: jest.Mock;
+  addExpense: jest.Mock;
+  deleteExpense: jest.Mock;
 };
 
 const LISBON: Trip = { id: 'trip-1', name: 'Lisbon', createdAt: '2026-11-25T10:00:00.000Z' };
@@ -41,11 +48,19 @@ beforeEach(() => {
   jest.resetAllMocks();
   mockTripId = 'trip-1';
   client.listPeople.mockResolvedValue([]);
+  client.listExpenses.mockResolvedValue([]);
 });
 
 /** The name of each row in the people list, in the order shown. */
 function listedNames(): (string | null | undefined)[] {
   return screen.getAllByRole('listitem').map((row) => row.querySelector('span')?.textContent);
+}
+
+/** The rows of the expense list, in the order shown. Expense rows have a Delete button, people rows do not. */
+function expenseRows(): HTMLElement[] {
+  return screen
+    .getAllByRole('listitem')
+    .filter((row) => within(row).queryByRole('button', { name: /^Delete / }) !== null);
 }
 
 describe('TripPage', () => {
@@ -176,5 +191,143 @@ describe('TripPage', () => {
       expect(within(row).getByRole('button', { name: /^Remove / })).toBeTruthy();
     });
     expect(screen.queryByText('No people yet. Add the people on this trip.')).toBeNull();
+  });
+
+  it('F4.AC1 adding an expense saves it, puts it at the top of the list without a reload, clears the form and shows Expense added.', async () => {
+    const ANA: Person = { id: 'p1', name: 'Ana' };
+    const SAM: Person = { id: 'p2', name: 'Sam' };
+    const OLD: Expense = {
+      id: 'e1',
+      description: 'Taxi',
+      amount_cents: 800,
+      payer: { id: 'p1', name: 'Ana' },
+      shares: [{ person_id: 'p1', name: 'Ana', share_cents: 800 }],
+    };
+    const NEW: Expense = {
+      id: 'e2',
+      description: 'Dinner',
+      amount_cents: 1250,
+      payer: { id: 'p2', name: 'Sam' },
+      shares: [
+        { person_id: 'p1', name: 'Ana', share_cents: 625 },
+        { person_id: 'p2', name: 'Sam', share_cents: 625 },
+      ],
+    };
+    client.getTrip.mockResolvedValue(LISBON);
+    client.listPeople.mockResolvedValue([ANA, SAM]);
+    client.listExpenses.mockResolvedValue([OLD]);
+    client.addExpense.mockResolvedValue(NEW);
+
+    render(<TripPage />);
+
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Delete Taxi' })).toBeTruthy());
+    fireEvent.change(screen.getByLabelText('Description'), { target: { value: 'Dinner' } });
+    fireEvent.change(screen.getByLabelText('Amount'), { target: { value: '12.50' } });
+    fireEvent.change(screen.getByLabelText('Paid by'), { target: { value: 'p2' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Add expense' }));
+
+    await waitFor(() => expect(screen.getByText('Expense added.')).toBeTruthy());
+    expect(client.addExpense).toHaveBeenCalledWith('trip-1', {
+      description: 'Dinner',
+      amount: '12.50',
+      payer_id: 'p2',
+      participant_ids: ['p1', 'p2'],
+    });
+    const rows = expenseRows();
+    expect(rows).toHaveLength(2);
+    expect(within(rows[0]).getByText('Dinner')).toBeTruthy();
+    expect(within(rows[1]).getByText('Taxi')).toBeTruthy();
+    expect((screen.getByLabelText('Description') as HTMLInputElement).value).toBe('');
+    expect((screen.getByLabelText('Amount') as HTMLInputElement).value).toBe('');
+  });
+
+  it('F4.AC8 a trip with no people shows the no-people message in place of the add form, and the Expenses heading', async () => {
+    client.getTrip.mockResolvedValue(LISBON);
+    client.listPeople.mockResolvedValue([]);
+
+    render(<TripPage />);
+
+    await waitFor(() =>
+      expect(
+        screen.getByText('Add people to this trip before adding an expense.'),
+      ).toBeTruthy(),
+    );
+    expect(screen.getByRole('heading', { name: 'Expenses' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Add expense' })).toBeNull();
+    expect(client.addExpense).not.toHaveBeenCalled();
+  });
+
+  it('F4.AC9 lists every expense newest added first, with description, amount, payer and share line', async () => {
+    client.getTrip.mockResolvedValue(LISBON);
+    client.listPeople.mockResolvedValue([
+      { id: 'p1', name: 'Ana' },
+      { id: 'p2', name: 'Ben' },
+    ]);
+    client.listExpenses.mockResolvedValue([
+      {
+        id: 'e2',
+        description: 'Dinner',
+        amount_cents: 1250,
+        payer: { id: 'p2', name: 'Ben' },
+        shares: [
+          { person_id: 'p1', name: 'Ana', share_cents: 625 },
+          { person_id: 'p2', name: 'Ben', share_cents: 625 },
+        ],
+      },
+      {
+        id: 'e1',
+        description: 'Taxi',
+        amount_cents: 800,
+        payer: { id: 'p1', name: 'Ana' },
+        shares: [{ person_id: 'p1', name: 'Ana', share_cents: 800 }],
+      },
+    ]);
+
+    render(<TripPage />);
+
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Delete Dinner' })).toBeTruthy());
+    expect(client.listExpenses).toHaveBeenCalledWith('trip-1');
+    const rows = expenseRows();
+    expect(rows).toHaveLength(2);
+    expect(rows[0].textContent).toContain('Dinner');
+    expect(rows[0].textContent).toContain('12.50');
+    expect(rows[0].textContent).toContain('Paid by Ben · shared by 2 people');
+    expect(rows[0].textContent).toContain('Shares: Ana 6.25, Ben 6.25');
+    expect(rows[1].textContent).toContain('Taxi');
+    expect(rows[1].textContent).toContain('Paid by Ana · shared by 1 person');
+    expect(screen.queryByText('No expenses yet. Add the first one above.')).toBeNull();
+  });
+
+  it('F4.AC9 a trip with no expenses shows the empty message under the Expenses heading', async () => {
+    client.getTrip.mockResolvedValue(LISBON);
+    client.listPeople.mockResolvedValue([{ id: 'p1', name: 'Ana' }]);
+    client.listExpenses.mockResolvedValue([]);
+
+    render(<TripPage />);
+
+    await waitFor(() =>
+      expect(screen.getByText('No expenses yet. Add the first one above.')).toBeTruthy(),
+    );
+    expect(screen.getByRole('heading', { name: 'Expenses' })).toBeTruthy();
+  });
+
+  it('F4.R10 a person removed from the trip is no longer offered in the expense form', async () => {
+    client.getTrip.mockResolvedValue(LISBON);
+    client.listPeople.mockResolvedValue([
+      { id: 'p1', name: 'Ana' },
+      { id: 'p2', name: 'Ben' },
+    ]);
+    client.removePerson.mockResolvedValue(undefined);
+
+    render(<TripPage />);
+
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Remove Ben' })).toBeTruthy());
+    fireEvent.click(screen.getByRole('button', { name: 'Remove Ben' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Remove person' }));
+
+    await waitFor(() => expect(screen.getByText('Person removed.')).toBeTruthy());
+    const payer = screen.getByLabelText('Paid by') as HTMLSelectElement;
+    const values = Array.from(payer.options).map((option) => option.value);
+    expect(values).toEqual(['', 'p1']);
   });
 });
