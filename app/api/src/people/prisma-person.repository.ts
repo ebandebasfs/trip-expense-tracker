@@ -116,11 +116,17 @@ export class PrismaPersonRepository implements PersonRepository {
   }
 
   /**
-   * Returns true when an expense or payment references the person.
-   * Returns false until F4 (expenses) and F6 (payments) add their tables and replace this check.
+   * Returns true when the person is the payer of an expense or has a share in one (F3.R10, F4.R12).
+   * Runs inside the removal transaction, after the owner-scoped delete. Payments (F6) are not
+   * checked yet and will be added when F6 lands.
    */
-  private async isInUse(_tx: Prisma.TransactionClient, _personId: string): Promise<boolean> {
-    return false;
+  private async isInUse(tx: Prisma.TransactionClient, personId: string): Promise<boolean> {
+    const count = await tx.expense.count({
+      where: {
+        OR: [{ payerId: personId }, { shares: { some: { personId } } }],
+      },
+    });
+    return count > 0;
   }
 }
 
