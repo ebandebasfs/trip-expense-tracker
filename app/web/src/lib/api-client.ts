@@ -21,6 +21,12 @@ export interface Trip {
   createdAt: string;
 }
 
+/** A person on a trip (F3.R1). */
+export interface Person {
+  id: string;
+  name: string;
+}
+
 /** A failed call. `sessionExpired` means the visitor was sent to Log in with no message. */
 export class ApiError extends Error {
   readonly status: number;
@@ -53,6 +59,18 @@ interface AuthFailureBody {
 
 function browserRedirectToLogin(): void {
   window.location.assign(LOGIN_PATH);
+}
+
+/**
+ * Body of an error with only a code, such as the people endpoints send: { "error": "name_taken" }.
+ * Codes are lowercase words joined by underscores, so a framework message like "Bad Request" is not shown.
+ */
+function isErrorCodeBody(value: unknown): value is { error: string } {
+  if (typeof value !== 'object' || value === null || !('error' in value)) {
+    return false;
+  }
+  const { error } = value as { error?: unknown };
+  return typeof error === 'string' && /^[a-z_]+$/.test(error);
 }
 
 function isAuthFailureBody(value: unknown): value is AuthFailureBody {
@@ -109,6 +127,9 @@ export function createApiClient(options: ApiClientOptions = {}) {
     if (response.status === 401) {
       redirectToLogin();
       throw new ApiError('', 401, null, true);
+    }
+    if (isErrorCodeBody(errorBody)) {
+      throw new ApiError(errorBody.error, response.status, null);
     }
     throw new ApiError(GENERIC_ERROR_MESSAGE, response.status, null);
   }
@@ -180,6 +201,30 @@ export function createApiClient(options: ApiClientOptions = {}) {
     /** Deletes one of the visitor's trips (F2.AC9). Another user's trip is 404 not_found (F2.AC11). */
     async deleteTrip(id: string): Promise<void> {
       await send('DELETE', `/trips/${encodeURIComponent(id)}`);
+    },
+
+    /** Lists a trip's people, oldest added first (F3.R1). A failure rejects with the server code. */
+    async listPeople(tripId: string): Promise<Person[]> {
+      const body = await readSuccessJson<{ people: Person[] }>(
+        await send('GET', `/trips/${encodeURIComponent(tripId)}/people`),
+      );
+      return body.people;
+    },
+
+    /** Adds a person to a trip. Errors reject with the server code, e.g. name_required or name_taken. */
+    async addPerson(tripId: string, name: string): Promise<Person> {
+      const body = await readSuccessJson<{ person: Person }>(
+        await send('POST', `/trips/${encodeURIComponent(tripId)}/people`, { name }),
+      );
+      return body.person;
+    },
+
+    /** Removes a person from a trip. A person in use rejects with person_in_use. */
+    async removePerson(tripId: string, personId: string): Promise<void> {
+      await send(
+        'DELETE',
+        `/trips/${encodeURIComponent(tripId)}/people/${encodeURIComponent(personId)}`,
+      );
     },
   };
 }
