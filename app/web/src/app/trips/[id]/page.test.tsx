@@ -1,5 +1,11 @@
-import { render, screen, waitFor } from '@testing-library/react';
-import { ApiError, GENERIC_ERROR_MESSAGE, apiClient, type Trip } from '../../../lib/api-client';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import {
+  ApiError,
+  GENERIC_ERROR_MESSAGE,
+  apiClient,
+  type Person,
+  type Trip,
+} from '../../../lib/api-client';
 import TripPage from './page';
 
 jest.mock('next/navigation', () => ({
@@ -13,18 +19,34 @@ jest.mock('../../../lib/api-client', () => {
   const actual = jest.requireActual('../../../lib/api-client');
   return {
     ...actual,
-    apiClient: { getTrip: jest.fn() },
+    apiClient: {
+      getTrip: jest.fn(),
+      listPeople: jest.fn(),
+      addPerson: jest.fn(),
+      removePerson: jest.fn(),
+    },
   };
 });
 
-const client = apiClient as unknown as { getTrip: jest.Mock };
+const client = apiClient as unknown as {
+  getTrip: jest.Mock;
+  listPeople: jest.Mock;
+  addPerson: jest.Mock;
+  removePerson: jest.Mock;
+};
 
 const LISBON: Trip = { id: 'trip-1', name: 'Lisbon', createdAt: '2026-11-25T10:00:00.000Z' };
 
 beforeEach(() => {
   jest.resetAllMocks();
   mockTripId = 'trip-1';
+  client.listPeople.mockResolvedValue([]);
 });
+
+/** The name of each row in the people list, in the order shown. */
+function listedNames(): (string | null | undefined)[] {
+  return screen.getAllByRole('listitem').map((row) => row.querySelector('span')?.textContent);
+}
 
 describe('TripPage', () => {
   it('F2.R9 shows the trip name and a Back to trips link, and loads the trip by its ID', async () => {
@@ -69,5 +91,44 @@ describe('TripPage', () => {
 
     await waitFor(() => expect(screen.getByRole('alert').textContent).toBe(GENERIC_ERROR_MESSAGE));
     expect(screen.queryByText('This trip could not be found.')).toBeNull();
+  });
+
+  it('F3.AC1 adding a person saves them on this trip and puts them at the bottom of the people list, without a reload', async () => {
+    const ANA: Person = { id: 'p1', name: 'Ana' };
+    const SAM: Person = { id: 'p2', name: 'Sam' };
+    client.getTrip.mockResolvedValue(LISBON);
+    client.listPeople.mockResolvedValue([ANA]);
+    client.addPerson.mockResolvedValue(SAM);
+
+    render(<TripPage />);
+
+    await waitFor(() => expect(listedNames()).toEqual(['Ana']));
+    fireEvent.change(screen.getByLabelText('Person name'), { target: { value: 'Sam' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Add person' }));
+
+    await waitFor(() => expect(listedNames()).toEqual(['Ana', 'Sam']));
+    expect(client.addPerson).toHaveBeenCalledWith('trip-1', 'Sam');
+    expect(screen.getByText('Person added.')).toBeTruthy();
+    expect((screen.getByLabelText('Person name') as HTMLInputElement).value).toBe('');
+  });
+
+  it('F3.AC11 the people list shows names only, oldest added first, and loads the people of this trip', async () => {
+    client.getTrip.mockResolvedValue(LISBON);
+    client.listPeople.mockResolvedValue([
+      { id: 'p1', name: 'Ana' },
+      { id: 'p2', name: 'Ben' },
+      { id: 'p3', name: 'Cleo' },
+    ]);
+
+    render(<TripPage />);
+
+    await waitFor(() => expect(listedNames()).toEqual(['Ana', 'Ben', 'Cleo']));
+    expect(client.listPeople).toHaveBeenCalledWith('trip-1');
+    expect(screen.getByRole('heading', { name: 'People' })).toBeTruthy();
+    const rows = screen.getAllByRole('listitem');
+    rows.forEach((row) => {
+      expect(within(row).getByRole('button', { name: /^Remove / })).toBeTruthy();
+    });
+    expect(screen.queryByText('No people yet. Add the people on this trip.')).toBeNull();
   });
 });
