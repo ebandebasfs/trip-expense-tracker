@@ -7,6 +7,16 @@ import {
   RemoveExpenseResult,
   TripPerson,
 } from './expense.repository';
+import { ExpenseLogEvent, ExpenseLogger, ExpenseLogIds } from './expense-logger';
+
+/** Fake logger. Records every call so tests can check what was logged. */
+class FakeExpenseLogger implements ExpenseLogger {
+  readonly calls: Array<{ event: ExpenseLogEvent; ids: ExpenseLogIds }> = [];
+
+  log(event: ExpenseLogEvent, ids: ExpenseLogIds): void {
+    this.calls.push({ event, ids });
+  }
+}
 
 interface FakeTrip {
   ownerId: string;
@@ -99,12 +109,14 @@ const CHI = { id: 'p-chi', name: 'Chi' };
 
 describe('ExpensesService', () => {
   let repo: FakeExpenseRepository;
+  let logger: FakeExpenseLogger;
   let service: ExpensesService;
 
   beforeEach(() => {
     repo = new FakeExpenseRepository();
     repo.addTrip(TRIP, OWNER, [ANA, BEN, CHI]);
-    service = new ExpensesService(repo);
+    logger = new FakeExpenseLogger();
+    service = new ExpensesService(repo, logger);
   });
 
   const validInput = {
@@ -113,6 +125,42 @@ describe('ExpensesService', () => {
     payer_id: ANA.id,
     participant_ids: [ANA.id, BEN.id, CHI.id],
   };
+
+  it('F4.AC16 logs add, list, not-found and delete with IDs only, never an amount, description or token', async () => {
+    const SESSION_TOKEN = 'session-token-abc123';
+    const secretInput = {
+      description: 'Secret dinner',
+      amount: '98.76',
+      payer_id: ANA.id,
+      participant_ids: [ANA.id, BEN.id],
+    };
+
+    const saved = await service.add(OWNER, TRIP, secretInput);
+    await service.list(OWNER, TRIP);
+    await expect(service.list('someone-else', TRIP)).rejects.toMatchObject({ code: 'not_found' });
+    await service.remove(OWNER, TRIP, saved.id);
+
+    expect(logger.calls.map((call) => call.event)).toEqual([
+      'expense.added',
+      'expense.listed',
+      'expense.not_found',
+      'expense.deleted',
+    ]);
+    expect(logger.calls[0].ids).toEqual({ userId: OWNER, tripId: TRIP, expenseId: saved.id });
+    expect(logger.calls[3].ids).toEqual({ userId: OWNER, tripId: TRIP, expenseId: saved.id });
+
+    // Every logged argument, serialised, must lack the amount in text and cents form,
+    // the description, the payer name and the session token.
+    const logged = JSON.stringify(logger.calls);
+    for (const forbidden of ['98.76', '9876', 'Secret dinner', 'Ana', SESSION_TOKEN]) {
+      expect(logged).not.toContain(forbidden);
+    }
+    for (const call of logger.calls) {
+      for (const value of Object.values(call.ids)) {
+        expect(typeof value === 'string' || value === undefined).toBe(true);
+      }
+    }
+  });
 
   it('F4.AC1 saves the expense with its trimmed description, cents amount and payer', async () => {
     const saved = await service.add(OWNER, TRIP, { ...validInput, description: '  Dinner  ' });

@@ -8,6 +8,7 @@ import {
 } from '../domain/expense-rules';
 import { orderByTripOrder, splitEqually } from '../domain/split';
 import { type ExpenseRecord, type ExpenseRepository } from './expense.repository';
+import { EXPENSE_LOGGER, type ExpenseLogger, type ExpenseLogIds } from './expense-logger';
 
 /** Injection token for the ExpenseRepository interface. */
 export const EXPENSE_REPOSITORY = Symbol('EXPENSE_REPOSITORY');
@@ -43,7 +44,10 @@ export interface AddExpenseInput {
 
 @Injectable()
 export class ExpensesService {
-  constructor(@Inject(EXPENSE_REPOSITORY) private readonly expenses: ExpenseRepository) {}
+  constructor(
+    @Inject(EXPENSE_REPOSITORY) private readonly expenses: ExpenseRepository,
+    @Inject(EXPENSE_LOGGER) private readonly logger: ExpenseLogger,
+  ) {}
 
   /**
    * Adds an expense to a trip the user owns (F4.R1 to F4.R6, F4.R10).
@@ -53,7 +57,7 @@ export class ExpensesService {
   async add(userId: string, tripId: string, input: AddExpenseInput): Promise<ExpenseRecord> {
     const people = await this.expenses.findTripPeopleForOwner(userId, tripId);
     if (people === null) {
-      throw new ExpenseError('not_found');
+      throw this.notFound({ userId, tripId });
     }
     if (people.length === 0) {
       throw new ExpenseError('no_people');
@@ -98,8 +102,9 @@ export class ExpensesService {
       shares: participantIds.map((personId, i) => ({ personId, shareCents: shareCents[i] })),
     });
     if (saved === 'not_found') {
-      throw new ExpenseError('not_found');
+      throw this.notFound({ userId, tripId });
     }
+    this.logger.log('expense.added', { userId, tripId, expenseId: saved.id });
     return saved;
   }
 
@@ -110,8 +115,9 @@ export class ExpensesService {
   async list(userId: string, tripId: string): Promise<ExpenseRecord[]> {
     const expenses = await this.expenses.listForOwner(userId, tripId);
     if (expenses === null) {
-      throw new ExpenseError('not_found');
+      throw this.notFound({ userId, tripId });
     }
+    this.logger.log('expense.listed', { userId, tripId });
     return sortExpensesNewestFirst(expenses);
   }
 
@@ -123,7 +129,14 @@ export class ExpensesService {
   async remove(userId: string, tripId: string, expenseId: string): Promise<void> {
     const result = await this.expenses.deleteForOwner(userId, tripId, expenseId);
     if (result === 'not_found') {
-      throw new ExpenseError('not_found');
+      throw this.notFound({ userId, tripId, expenseId });
     }
+    this.logger.log('expense.deleted', { userId, tripId, expenseId });
+  }
+
+  /** Logs a not-found event with IDs only and returns the error to throw. */
+  private notFound(ids: ExpenseLogIds): ExpenseError {
+    this.logger.log('expense.not_found', ids);
+    return new ExpenseError('not_found');
   }
 }
