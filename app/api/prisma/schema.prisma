@@ -37,6 +37,22 @@ model Trip {
   name      String
   // UTC, set on insert.
   createdAt DateTime @default(now())
+  people    Person[]
 
   @@index([userId])
+}
+
+model Person {
+  id        String   @id @default(uuid())
+  tripId    String
+  trip      Trip     @relation(fields: [tripId], references: [id], onDelete: Cascade)
+  // Trimmed name, stored as typed.
+  name      String
+  // Trimmed, lower-case name from personNameKey. Used for the unique check per trip.
+  nameKey   String
+  // UTC, set on insert. Sort key for the list.
+  createdAt DateTime @default(now())
+
+  @@unique([tripId, nameKey])
+  @@index([tripId])
 }

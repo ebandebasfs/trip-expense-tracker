@@ -284,4 +284,118 @@ describe('api-client', () => {
       message: GENERIC_ERROR_MESSAGE,
     });
   });
+
+  it('F3.AC11 listPeople gets /api/trips/:id/people same-origin and returns the people in server order', async () => {
+    const people = [
+      { id: 'p1', name: 'Sam' },
+      { id: 'p2', name: 'Ana' },
+    ];
+    const { client, fetchImpl } = setup(fakeResponse(200, { people }));
+
+    const listed = await client.listPeople('trip-1');
+    expect(listed).toEqual(people);
+    expect(listed).not.toHaveProperty('people');
+
+    expect(fetchImpl).toHaveBeenCalledWith(
+      '/api/trips/trip-1/people',
+      expect.objectContaining({ method: 'GET', credentials: 'same-origin', body: undefined }),
+    );
+  });
+
+  it('F3.AC1 addPerson posts the name same-origin to /api/trips/:id/people and returns the new person', async () => {
+    const person = { id: 'p1', name: 'Sam' };
+    const { client, fetchImpl } = setup(fakeResponse(201, { person }));
+
+    const added = await client.addPerson('trip-1', 'Sam');
+    expect(added).toEqual(person);
+    expect(added).not.toHaveProperty('person');
+
+    expect(fetchImpl).toHaveBeenCalledWith(
+      '/api/trips/trip-1/people',
+      expect.objectContaining({
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name: 'Sam' }),
+      }),
+    );
+  });
+
+  it('F3.AC3 a 400 name_required from addPerson rejects with the server code', async () => {
+    const { client } = setup(fakeResponse(400, { error: 'name_required' }));
+
+    await expect(client.addPerson('trip-1', '   ')).rejects.toMatchObject({
+      status: 400,
+      message: 'name_required',
+      field: null,
+    });
+  });
+
+  it('F3.AC4 a 400 name_too_long from addPerson rejects with the server code', async () => {
+    const { client } = setup(fakeResponse(400, { error: 'name_too_long' }));
+
+    await expect(client.addPerson('trip-1', 'a'.repeat(101))).rejects.toMatchObject({
+      status: 400,
+      message: 'name_too_long',
+    });
+  });
+
+  it('F3.AC5 a 409 name_taken from addPerson rejects with the server code', async () => {
+    const { client } = setup(fakeResponse(409, { error: 'name_taken' }));
+
+    await expect(client.addPerson('trip-1', 'sam')).rejects.toMatchObject({
+      status: 409,
+      message: 'name_taken',
+    });
+  });
+
+  it('F3.AC8 removePerson sends DELETE to /api/trips/:id/people/:personId same-origin and accepts a 204', async () => {
+    const { client, fetchImpl } = setup(fakeResponse(204));
+
+    await expect(client.removePerson('trip-1', 'p1')).resolves.toBeUndefined();
+
+    expect(fetchImpl).toHaveBeenCalledWith(
+      '/api/trips/trip-1/people/p1',
+      expect.objectContaining({ method: 'DELETE', credentials: 'same-origin' }),
+    );
+  });
+
+  it('F3.AC9 a 409 person_in_use from removePerson rejects with the server code', async () => {
+    const { client } = setup(fakeResponse(409, { error: 'person_in_use' }));
+
+    await expect(client.removePerson('trip-1', 'p1')).rejects.toMatchObject({
+      status: 409,
+      message: 'person_in_use',
+    });
+  });
+
+  it('F3.AC14 a 404 not_found from a people request rejects with the server code and no data', async () => {
+    const { client, redirectToLogin } = setup(fakeResponse(404, { error: 'not_found' }));
+
+    await expect(client.listPeople('trip-of-user-a')).rejects.toMatchObject({
+      status: 404,
+      message: 'not_found',
+    });
+    expect(redirectToLogin).not.toHaveBeenCalled();
+  });
+
+  it('F3.AC16 a 401 from a people request with no session sends the visitor to Log in with no message', async () => {
+    const { client, redirectToLogin } = setup(fakeResponse(401, { message: 'Unauthorized', statusCode: 401 }));
+
+    await expect(client.addPerson('trip-1', 'Sam')).rejects.toMatchObject({
+      status: 401,
+      sessionExpired: true,
+      message: '',
+    });
+    expect(redirectToLogin).toHaveBeenCalledTimes(1);
+  });
+
+  it('F3.AC4 a framework error message that is not a code is not shown; the generic message is used', async () => {
+    const { client } = setup(fakeResponse(400, { message: 'Bad Request', error: 'Bad Request', statusCode: 400 }));
+
+    await expect(client.addPerson('trip-1', 'Sam')).rejects.toMatchObject({
+      status: 400,
+      message: GENERIC_ERROR_MESSAGE,
+    });
+  });
 });
