@@ -1,3 +1,4 @@
+import { createRef } from 'react';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { ApiError, type Person } from '../lib/api-client';
 import { PeopleList, type PeopleListProps } from './people-list';
@@ -14,14 +15,22 @@ const FAILED_MESSAGE = 'Could not remove this person. Try again.';
 const NOT_FOUND_MESSAGE = 'This person is no longer on this trip.';
 const EMPTY_MESSAGE = 'No people yet. Add the people on this trip.';
 
+// The trip page renders the People heading. The harness does the same, and passes its ref in.
 function renderList(overrides: Partial<PeopleListProps> = {}) {
   const removePerson = overrides.removePerson ?? jest.fn((_personId: string) => Promise.resolve());
+  const headingRef = createRef<HTMLHeadingElement>();
   render(
-    <PeopleList
-      people={overrides.people ?? PEOPLE}
-      loading={overrides.loading ?? false}
-      removePerson={removePerson}
-    />,
+    <>
+      <h2 ref={headingRef} tabIndex={-1}>
+        People
+      </h2>
+      <PeopleList
+        people={overrides.people ?? PEOPLE}
+        loading={overrides.loading ?? false}
+        removePerson={removePerson}
+        headingRef={headingRef}
+      />
+    </>,
   );
   return { removePerson };
 }
@@ -113,13 +122,28 @@ describe('PeopleList', () => {
     expect(screen.getByText('Ben')).toBeTruthy();
   });
 
-  it('F3.AC8 after a removal the focus moves to the People heading', async () => {
+  it('F3.AC8 after a removal the focus moves to the People heading passed in as headingRef', async () => {
     renderList();
 
     clickRemove('Ana');
     confirmRemove();
 
-    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('heading', { name: 'People' })));
+    await waitFor(() => expect(screen.getByText(REMOVED_MESSAGE)).toBeTruthy());
+    expect(document.activeElement).toBe(screen.getByRole('heading', { name: 'People' }));
+  });
+
+  it('F3.AC8 the list renders no heading of its own, since the trip page renders the People heading', () => {
+    render(
+      <PeopleList
+        people={PEOPLE}
+        loading={false}
+        removePerson={jest.fn((_personId: string) => Promise.resolve())}
+        headingRef={createRef<HTMLHeadingElement>()}
+      />,
+    );
+
+    expect(screen.queryByRole('heading')).toBeNull();
+    expect(screen.getAllByRole('listitem')).toHaveLength(3);
   });
 
   it('F3.AC8 after removing the last person the focus moves to the empty message', async () => {

@@ -1,6 +1,13 @@
 'use client';
 
-import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react';
+import {
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  type KeyboardEvent,
+  type RefObject,
+} from 'react';
 import { ApiError, type Person } from '../lib/api-client';
 import { Button } from './ui/button';
 
@@ -19,6 +26,8 @@ export interface PeopleListProps {
   loading: boolean;
   /** Rejects with an ApiError whose message is the server code when the person is not removed. */
   removePerson: (personId: string) => Promise<void>;
+  /** The People heading, which the trip page renders. Focus goes here after a removal (F3.AC8). */
+  headingRef: RefObject<HTMLHeadingElement | null>;
 }
 
 /** True when the server refused the removal because the person is in an expense or payment (F3.R10). */
@@ -32,11 +41,11 @@ function isPersonNotFound(error: ApiError): boolean {
 }
 
 /**
- * People list with remove confirmation (F3 spec, People). Rows keep the order given. Remove opens a
- * confirmation panel on the row. A successful or not-found removal drops the row. Any other failure
- * keeps the row and says why on it.
+ * People list with remove confirmation (F3 spec, People). The People heading is rendered by the trip
+ * page, not here. Rows keep the order given. Remove opens a confirmation panel on the row. A
+ * successful or not-found removal drops the row. Any other failure keeps the row and says why on it.
  */
-export function PeopleList({ people, loading, removePerson }: PeopleListProps) {
+export function PeopleList({ people, loading, removePerson, headingRef }: PeopleListProps) {
   const baseId = useId();
   const [removedIds, setRemovedIds] = useState<string[]>([]);
   const [openId, setOpenId] = useState<string | null>(null);
@@ -48,7 +57,6 @@ export function PeopleList({ people, loading, removePerson }: PeopleListProps) {
   const busyRef = useRef(false);
   // Set when a removal drops a row, so focus moves once the list has rendered.
   const focusAfterRemoveRef = useRef(false);
-  const headingRef = useRef<HTMLHeadingElement>(null);
   const emptyRef = useRef<HTMLParagraphElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
   const removeButtonRefs = useRef(new Map<string, HTMLButtonElement>());
@@ -140,11 +148,7 @@ export function PeopleList({ people, loading, removePerson }: PeopleListProps) {
   }
 
   return (
-    <section className="w-full space-y-4">
-      <h2 ref={headingRef} tabIndex={-1} className="text-lg font-semibold outline-none">
-        People
-      </h2>
-
+    <div className="w-full space-y-4">
       {loading ? (
         <p className="text-sm text-muted-foreground">{LOADING_PEOPLE_MESSAGE}</p>
       ) : visible.length === 0 ? (
@@ -228,6 +232,6 @@ export function PeopleList({ people, loading, removePerson }: PeopleListProps) {
       <p role="status" aria-live="polite" className="text-sm text-muted-foreground">
         {status}
       </p>
-    </section>
+    </div>
   );
 }

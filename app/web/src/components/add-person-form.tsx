@@ -72,13 +72,9 @@ export function AddPersonForm({ addPerson, onAdded }: AddPersonFormProps) {
     setError(null);
     pendingRef.current = true;
     setPending(true);
+    let person: Person;
     try {
-      const person = await addPerson(normalizePersonName(name));
-      setName('');
-      setStatus(PERSON_ADDED_MESSAGE);
-      pendingRef.current = false;
-      setPending(false);
-      onAdded(person);
+      person = await addPerson(normalizePersonName(name));
     } catch (caught) {
       pendingRef.current = false;
       setPending(false);
@@ -89,7 +85,15 @@ export function AddPersonForm({ addPerson, onAdded }: AddPersonFormProps) {
       const fieldMessage = caught instanceof ApiError ? nameErrorMessage(caught) : null;
       setError(fieldMessage ?? ADD_PERSON_FAILED_MESSAGE);
       nameRef.current?.focus();
+      return;
     }
+
+    setName('');
+    setStatus(PERSON_ADDED_MESSAGE);
+    pendingRef.current = false;
+    setPending(false);
+    // Outside the try, so an error thrown by the parent is not reported as a failed add.
+    onAdded(person);
   }
 
   return (

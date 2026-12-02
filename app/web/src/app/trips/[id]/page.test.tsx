@@ -112,6 +112,52 @@ describe('TripPage', () => {
     expect((screen.getByLabelText('Person name') as HTMLInputElement).value).toBe('');
   });
 
+  it('F3.AC11 the People section reads top to bottom: the People heading, the Add person form, then the people list', async () => {
+    client.getTrip.mockResolvedValue(LISBON);
+    client.listPeople.mockResolvedValue([{ id: 'p1', name: 'Ana' }]);
+
+    render(<TripPage />);
+
+    await waitFor(() => expect(listedNames()).toEqual(['Ana']));
+    const heading = screen.getByRole('heading', { name: 'People' });
+    const nameField = screen.getByLabelText('Person name');
+    const firstRow = screen.getAllByRole('listitem')[0];
+    expect(heading.compareDocumentPosition(nameField) & Node.DOCUMENT_POSITION_FOLLOWING).not.toBe(0);
+    expect(nameField.compareDocumentPosition(firstRow) & Node.DOCUMENT_POSITION_FOLLOWING).not.toBe(0);
+  });
+
+  it('F3.AC8 after a confirmed removal on the trip page the focus moves to the People heading', async () => {
+    client.getTrip.mockResolvedValue(LISBON);
+    client.listPeople.mockResolvedValue([
+      { id: 'p1', name: 'Ana' },
+      { id: 'p2', name: 'Ben' },
+    ]);
+    client.removePerson.mockResolvedValue(undefined);
+
+    render(<TripPage />);
+
+    await waitFor(() => expect(listedNames()).toEqual(['Ana', 'Ben']));
+    fireEvent.click(screen.getByRole('button', { name: 'Remove Ana' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Remove person' }));
+
+    await waitFor(() => expect(screen.getByText('Person removed.')).toBeTruthy());
+    expect(client.removePerson).toHaveBeenCalledWith('trip-1', 'p1');
+    expect(listedNames()).toEqual(['Ben']);
+    expect(document.activeElement).toBe(screen.getByRole('heading', { name: 'People' }));
+  });
+
+  it('F3.AC11 when the people fail to load the People heading stays and the generic message shows in its place', async () => {
+    client.getTrip.mockResolvedValue(LISBON);
+    client.listPeople.mockRejectedValue(new ApiError(GENERIC_ERROR_MESSAGE, 500, null));
+
+    render(<TripPage />);
+
+    await waitFor(() => expect(screen.getByRole('alert').textContent).toBe(GENERIC_ERROR_MESSAGE));
+    expect(screen.getByRole('heading', { name: 'People' })).toBeTruthy();
+    expect(screen.queryByRole('listitem')).toBeNull();
+    expect(screen.getByLabelText('Person name')).toBeTruthy();
+  });
+
   it('F3.AC11 the people list shows names only, oldest added first, and loads the people of this trip', async () => {
     client.getTrip.mockResolvedValue(LISBON);
     client.listPeople.mockResolvedValue([

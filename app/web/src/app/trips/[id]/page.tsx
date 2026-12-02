@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { AddPersonForm } from '../../../components/add-person-form';
 import { PeopleList } from '../../../components/people-list';
 import { Card, CardContent } from '../../../components/ui/card';
@@ -19,8 +19,8 @@ const TRIP_NOT_FOUND_MESSAGE = 'This trip could not be found.';
 const BACK_TO_TRIPS_LABEL = 'Back to trips';
 
 /**
- * Trip page (F2.R9, F3 spec People). Shows the trip name, then the trip's people: the list, and the
- * add form below it. A missing trip and another user's trip both get the same not-found message. A
+ * Trip page (F2.R9, F3 spec People). Shows the trip name, then the People section: the heading, the
+ * add form, and the trip's people list. A missing trip and another user's trip both get the same not-found message. A
  * logged-out visitor is sent to Log in by the route rules (F1.T11).
  */
 export default function TripPage() {
@@ -36,6 +36,8 @@ export default function TripPage() {
   const [people, setPeople] = useState<Person[]>([]);
   const [peopleLoading, setPeopleLoading] = useState(true);
   const [peopleFailed, setPeopleFailed] = useState(false);
+  // The People heading. The list moves focus here after a removal (F3.AC8).
+  const peopleHeadingRef = useRef<HTMLHeadingElement>(null);
 
   useEffect(() => {
     let active = true;
@@ -123,26 +125,27 @@ export default function TripPage() {
       </Card>
 
       {trip !== null && (
-        <div className="w-full space-y-6">
+        <section className="w-full space-y-4">
+          <h2 ref={peopleHeadingRef} tabIndex={-1} className="text-lg font-semibold outline-none">
+            People
+          </h2>
+          <AddPersonForm
+            addPerson={(name) => apiClient.addPerson(id, name)}
+            onAdded={handlePersonAdded}
+          />
           {peopleFailed ? (
-            <section className="w-full">
-              <h2 className="text-lg font-semibold">People</h2>
-              <p role="alert" className="text-sm text-destructive">
-                {GENERIC_ERROR_MESSAGE}
-              </p>
-            </section>
+            <p role="alert" className="text-sm text-destructive">
+              {GENERIC_ERROR_MESSAGE}
+            </p>
           ) : (
             <PeopleList
               people={people}
               loading={peopleLoading}
               removePerson={(personId) => apiClient.removePerson(id, personId)}
+              headingRef={peopleHeadingRef}
             />
           )}
-          <AddPersonForm
-            addPerson={(name) => apiClient.addPerson(id, name)}
-            onAdded={handlePersonAdded}
-          />
-        </div>
+        </section>
       )}
     </main>
   );

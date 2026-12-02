@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { ApiError, type Person } from '../lib/api-client';
 import { AddPersonForm, type AddPersonFormProps } from './add-person-form';
 
@@ -38,6 +38,36 @@ describe('AddPersonForm', () => {
     const status = screen.getByRole('status');
     expect(status.getAttribute('aria-live')).toBe('polite');
     expect(status.textContent).toBe('Person added.');
+  });
+
+  it('F3.AC1 an error thrown by onAdded after a saved add does not show the failure message', async () => {
+    // A thrown onAdded rejects the submit handler's promise. Jest fails any test that leaves it
+    // unhandled, so the test calls the handler itself and awaits that promise. The handler comes
+    // from React's props on the rendered form, which is test-only plumbing.
+    const onAdded = jest.fn((_person: Person) => {
+      throw new Error('parent failed');
+    });
+    const { addPerson, input } = renderForm({ onAdded });
+
+    fireEvent.change(input, { target: { value: 'Sam' } });
+    const form = document.querySelector('form') as HTMLFormElement;
+    const propsKey = Object.keys(form).find((key) => key.startsWith('__reactProps$')) as string;
+    const props = (form as unknown as Record<string, { onSubmit: (event: unknown) => Promise<void> }>)[
+      propsKey
+    ];
+
+    await act(async () => {
+      await expect(props.onSubmit({ preventDefault: () => undefined })).rejects.toThrow(
+        'parent failed',
+      );
+    });
+
+    expect(onAdded).toHaveBeenCalledWith(PERSON);
+    expect(addPerson).toHaveBeenCalledWith('Sam');
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(screen.queryByText(ADD_FAILED)).toBeNull();
+    expect(screen.getByRole('status').textContent).toBe('Person added.');
+    expect(input.value).toBe('');
   });
 
   it('F3.AC1 the name is trimmed before it is sent', async () => {
