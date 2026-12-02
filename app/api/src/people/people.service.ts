@@ -11,7 +11,7 @@ import { NameTakenError, type PersonRepository } from './person.repository';
 export const PERSON_REPOSITORY = Symbol('PERSON_REPOSITORY');
 
 /** Error codes the people service throws. `not_found` covers both missing and other users' trips (F3.R14). */
-export type PersonErrorCode = PersonNameError | 'name_taken' | 'not_found';
+export type PersonErrorCode = PersonNameError | 'name_taken' | 'not_found' | 'person_in_use';
 
 /** Thrown by PeopleService with the code the API maps to a response. */
 export class PersonError extends Error {
@@ -76,6 +76,21 @@ export class PeopleService {
         throw new PersonError('name_taken');
       }
       throw error;
+    }
+  }
+
+  /**
+   * Removes a person from the trip (F3.R9, F3.R10). The repository runs the in-use
+   * check and the delete in one transaction (F3.R11). Throws not_found (F3.R14)
+   * or person_in_use when the person is in an expense or payment.
+   */
+  async remove(userId: string, tripId: string, personId: string): Promise<void> {
+    const result = await this.people.removeForOwner(userId, tripId, personId);
+    if (result === 'not_found') {
+      throw new PersonError('not_found');
+    }
+    if (result === 'in_use') {
+      throw new PersonError('person_in_use');
     }
   }
 }

@@ -78,15 +78,56 @@ export class PrismaPersonRepository implements PersonRepository {
     }
   }
 
+  /**
+   * Removes the person in one transaction (F3.R11). The owner-scoped delete runs first,
+   * so SQLite's write lock is taken before anything is read. Then the in-use check runs.
+   * If the person is in use, the throw rolls the delete back and the row stays.
+   * A foreign key error on the delete is also in_use, because the NoAction keys
+   * from F4 and F6 are checked at the end of the statement.
+   */
   async removeForOwner(
     userId: string,
     tripId: string,
     personId: string,
   ): Promise<RemovePersonResult> {
-    // deleteMany does not throw when no row matches, so a malformed or foreign ID returns not_found.
-    const result = await this.prisma.person.deleteMany({
-      where: { id: personId, tripId, trip: { userId } },
-    });
-    return result.count > 0 ? 'removed' : 'not_found';
+    try {
+      return await this.prisma.$transaction(async (tx) => {
+        // deleteMany does not throw when no row matches, so a malformed or foreign ID returns not_found.
+        const deleted = await tx.person.deleteMany({
+          where: { id: personId, tripId, trip: { userId } },
+        });
+        if (deleted.count === 0) {
+          return 'not_found';
+        }
+        if (await this.isInUse(tx, personId)) {
+          throw new PersonInUseRollback();
+        }
+        return 'removed';
+      });
+    } catch (error) {
+      if (error instanceof PersonInUseRollback) {
+        return 'in_use';
+      }
+      if (prismaErrorCode(error) === FOREIGN_KEY_CODE) {
+        return 'in_use';
+      }
+      throw error;
+    }
+  }
+
+  /**
+   * Returns true when an expense or payment references the person.
+   * Returns false until F4 (expenses) and F6 (payments) add their tables and replace this check.
+   */
+  private async isInUse(_tx: Prisma.TransactionClient, _personId: string): Promise<boolean> {
+    return false;
+  }
+}
+
+/** Thrown inside the removal transaction to roll it back when the person is in use. */
+class PersonInUseRollback extends Error {
+  constructor() {
+    super('person_in_use');
+    this.name = 'PersonInUseRollback';
   }
 }

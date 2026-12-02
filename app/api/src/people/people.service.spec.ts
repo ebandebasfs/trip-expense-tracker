@@ -54,8 +54,26 @@ class FakePersonRepository implements PersonRepository {
     return { ...record };
   }
 
-  async removeForOwner(): Promise<RemovePersonResult> {
-    throw new Error('removeForOwner is not used by the add and list service');
+  /** Person IDs the fake treats as in an expense or payment. The real check is in the Prisma adapter. */
+  readonly inUseIds = new Set<string>();
+  /** Every removeForOwner call, in order, so tests can check for deletes. */
+  readonly removeCalls: Array<{ userId: string; tripId: string; personId: string }> = [];
+
+  async removeForOwner(userId: string, tripId: string, personId: string): Promise<RemovePersonResult> {
+    this.removeCalls.push({ userId, tripId, personId });
+    if (this.owners.get(tripId) !== userId) {
+      return 'not_found';
+    }
+    const list = this.people.get(tripId) ?? [];
+    const index = list.findIndex((stored) => stored.record.id === personId);
+    if (index === -1) {
+      return 'not_found';
+    }
+    if (this.inUseIds.has(personId)) {
+      return 'in_use';
+    }
+    list.splice(index, 1);
+    return 'removed';
   }
 
   /** Names stored on a trip, in insertion order. */
@@ -178,6 +196,60 @@ describe('PeopleService', () => {
 
     it('F3.AC14 throws not_found for a trip that does not exist', async () => {
       await expect(service.list(OWNER, 'missing-trip')).rejects.toMatchObject({ code: 'not_found' });
+    });
+  });
+
+  describe('remove', () => {
+    it('F3.AC8 removes a person in no expense or payment with one repository call on the trip and person IDs', async () => {
+      const added = await service.add(OWNER, TRIP_A, 'Sam');
+
+      await expect(service.remove(OWNER, TRIP_A, added.id)).resolves.toBeUndefined();
+
+      expect(repo.removeCalls).toEqual([{ userId: OWNER, tripId: TRIP_A, personId: added.id }]);
+      expect(await service.list(OWNER, TRIP_A)).toEqual([]);
+    });
+
+    it('F3.AC9 throws person_in_use and keeps a person who is in an expense', async () => {
+      const added = await service.add(OWNER, TRIP_A, 'Sam');
+      repo.inUseIds.add(added.id);
+
+      await expect(service.remove(OWNER, TRIP_A, added.id)).rejects.toMatchObject({ code: 'person_in_use' });
+      expect(repo.storedNames(TRIP_A)).toEqual(['Sam']);
+    });
+
+    it('F3.AC10 throws person_in_use and keeps a person who is in a payment', async () => {
+      const added = await service.add(OWNER, TRIP_A, 'Ana');
+      repo.inUseIds.add(added.id);
+
+      await expect(service.remove(OWNER, TRIP_A, added.id)).rejects.toBeInstanceOf(PersonError);
+      await expect(service.remove(OWNER, TRIP_A, added.id)).rejects.toMatchObject({ code: 'person_in_use' });
+      expect(repo.storedNames(TRIP_A)).toEqual(['Ana']);
+    });
+
+    it('F3.AC12 accepts a new person with the name of a removed person on the same trip', async () => {
+      const first = await service.add(OWNER, TRIP_A, 'Sam');
+      await service.remove(OWNER, TRIP_A, first.id);
+
+      const again = await service.add(OWNER, TRIP_A, 'Sam');
+
+      expect(again).toEqual({ id: expect.any(String), name: 'Sam' });
+      expect(again.id).not.toBe(first.id);
+      expect(repo.storedNames(TRIP_A)).toEqual(['Sam']);
+    });
+
+    it('F3.AC14 throws not_found when another user removes a person on the trip, and nothing changes', async () => {
+      const added = await service.add(OWNER, TRIP_A, 'Sam');
+
+      await expect(service.remove(OTHER, TRIP_A, added.id)).rejects.toMatchObject({ code: 'not_found' });
+      expect(repo.storedNames(TRIP_A)).toEqual(['Sam']);
+    });
+
+    it('F3.AC15 throws not_found when a person ID from another trip of the same user is used on this trip', async () => {
+      const onTripB = await service.add(OWNER, TRIP_B, 'Sam');
+
+      await expect(service.remove(OWNER, TRIP_A, onTripB.id)).rejects.toMatchObject({ code: 'not_found' });
+      expect(repo.storedNames(TRIP_B)).toEqual(['Sam']);
+      expect(repo.storedNames(TRIP_A)).toEqual([]);
     });
   });
 
