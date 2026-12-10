@@ -1,0 +1,34 @@
+/** A person on a trip, as needed to show balances. */
+export interface BalancePersonRecord {
+  id: string;
+  name: string;
+}
+
+/** One participant's share of a saved expense. */
+export interface BalanceShareRecord {
+  personId: string;
+  shareCents: number;
+}
+
+/** A saved expense, with the payer's ID and each share. */
+export interface BalanceExpenseRecord {
+  payerId: string;
+  amountCents: number;
+  shares: BalanceShareRecord[];
+}
+
+/** The saved data a trip's balances are calculated from (F5.R2). */
+export interface BalanceSourceRecord {
+  /** People in trip order (createdAt, then id). */
+  people: BalancePersonRecord[];
+  expenses: BalanceExpenseRecord[];
+}
+
+export interface BalanceRepository {
+  /**
+   * Returns the trip's people and saved expenses, read from one snapshot.
+   * Returns null when the trip does not belong to the user, or does not exist.
+   * Writes nothing.
+   */
+  loadForOwner(userId: string, tripId: string): Promise<BalanceSourceRecord | null>;
+}

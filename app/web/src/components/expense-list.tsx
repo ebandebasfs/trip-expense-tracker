@@ -27,6 +27,8 @@ export interface ExpenseListProps {
   deleteExpense: (expenseId: string) => Promise<void>;
   /** The Expenses heading, which the trip page renders. Focus goes here after a delete (F4.AC10). */
   headingRef: RefObject<HTMLHeadingElement | null>;
+  /** Called once after a confirmed delete, so the Balances section reloads (F5.R13). Not called on failure. */
+  onChanged?: () => void;
 }
 
 /** True when the expense was already gone from the trip. The row is removed with a message (F4.AC11). */
@@ -52,7 +54,13 @@ function sharesLine(expense: Expense): string {
  * trip page, not here. Rows keep the order given. Delete opens a confirmation panel on the row. A
  * successful or not-found delete drops the row. Any other failure keeps the row and says why on it.
  */
-export function ExpenseList({ expenses, loading, deleteExpense, headingRef }: ExpenseListProps) {
+export function ExpenseList({
+  expenses,
+  loading,
+  deleteExpense,
+  headingRef,
+  onChanged,
+}: ExpenseListProps) {
   const baseId = useId();
   const [removedIds, setRemovedIds] = useState<string[]>([]);
   const [openId, setOpenId] = useState<string | null>(null);
@@ -125,6 +133,7 @@ export function ExpenseList({ expenses, loading, deleteExpense, headingRef }: Ex
     clearRowMessage(expenseId);
     try {
       await deleteExpense(expenseId);
+      onChanged?.();
       dropRow(expenseId, EXPENSE_DELETED_MESSAGE);
     } catch (caught) {
       setOpenId(null);

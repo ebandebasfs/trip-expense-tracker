@@ -28,6 +28,8 @@ export interface PeopleListProps {
   removePerson: (personId: string) => Promise<void>;
   /** The People heading, which the trip page renders. Focus goes here after a removal (F3.AC8). */
   headingRef: RefObject<HTMLHeadingElement | null>;
+  /** Called once after a successful removal, so the Balances section reloads (F5.R13). Not called on failure. */
+  onChanged?: () => void;
 }
 
 /** True when the server refused the removal because the person is in an expense or payment (F3.R10). */
@@ -45,7 +47,13 @@ function isPersonNotFound(error: ApiError): boolean {
  * page, not here. Rows keep the order given. Remove opens a confirmation panel on the row. A
  * successful or not-found removal drops the row. Any other failure keeps the row and says why on it.
  */
-export function PeopleList({ people, loading, removePerson, headingRef }: PeopleListProps) {
+export function PeopleList({
+  people,
+  loading,
+  removePerson,
+  headingRef,
+  onChanged,
+}: PeopleListProps) {
   const baseId = useId();
   const [removedIds, setRemovedIds] = useState<string[]>([]);
   const [openId, setOpenId] = useState<string | null>(null);
@@ -118,6 +126,7 @@ export function PeopleList({ people, loading, removePerson, headingRef }: People
     clearRowMessage(personId);
     try {
       await removePerson(personId);
+      onChanged?.();
       dropRow(personId, PERSON_REMOVED_MESSAGE);
     } catch (caught) {
       setOpenId(null);

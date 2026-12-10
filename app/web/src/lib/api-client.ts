@@ -43,6 +43,13 @@ export interface Expense {
   shares: ExpenseShare[];
 }
 
+/** One person's balance on a trip, in the order people were added (F5.R7). Positive means owed (F5.R1). */
+export interface Balance {
+  person_id: string;
+  name: string;
+  balance_cents: number;
+}
+
 /** Body of an add request. The amount is text so the server can check its exact form (F4.R3). */
 export interface NewExpense {
   description: string;
@@ -273,6 +280,14 @@ export function createApiClient(options: ApiClientOptions = {}) {
         'DELETE',
         `/trips/${encodeURIComponent(tripId)}/expenses/${encodeURIComponent(expenseId)}`,
       );
+    },
+
+    /** Lists a trip's balances in the order people were added (F5.R7). A failure rejects with the server code, e.g. not_found. */
+    async listBalances(tripId: string): Promise<Balance[]> {
+      const body = await readSuccessJson<{ balances: Balance[] }>(
+        await send('GET', `/trips/${encodeURIComponent(tripId)}/balances`),
+      );
+      return body.balances;
     },
   };
 }
