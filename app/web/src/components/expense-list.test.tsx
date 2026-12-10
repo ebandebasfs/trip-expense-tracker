@@ -42,6 +42,7 @@ function renderList(overrides: Partial<ExpenseListProps> = {}) {
         loading={overrides.loading ?? false}
         deleteExpense={deleteExpense}
         headingRef={headingRef}
+        onChanged={overrides.onChanged}
       />
     </>,
   );
@@ -192,5 +193,40 @@ describe('ExpenseList', () => {
     expect(rowFor('Dinner')).toBeTruthy();
     expect(screen.queryByText(NOT_FOUND_MESSAGE)).toBeNull();
     expect(screen.queryByText(DELETED_MESSAGE)).toBeNull();
+  });
+
+  it('F5.AC7 a confirmed delete calls onChanged once', async () => {
+    const onChanged = jest.fn();
+    renderList({ onChanged });
+
+    clickDelete('Dinner');
+    confirmDelete();
+
+    await waitFor(() => expect(screen.getByText(DELETED_MESSAGE)).toBeTruthy());
+    expect(onChanged).toHaveBeenCalledTimes(1);
+  });
+
+  it('F5.AC7 a failed delete does not call onChanged', async () => {
+    const onChanged = jest.fn();
+    const deleteExpense = jest.fn(() => Promise.reject(new ApiError('Server error', 500, null)));
+    renderList({ deleteExpense, onChanged });
+
+    clickDelete('Dinner');
+    confirmDelete();
+
+    await waitFor(() => expect(screen.getByText(FAILED_MESSAGE)).toBeTruthy());
+    expect(onChanged).not.toHaveBeenCalled();
+  });
+
+  it('F5.AC7 a not_found delete does not call onChanged, since this user did not delete the expense', async () => {
+    const onChanged = jest.fn();
+    const deleteExpense = jest.fn(() => Promise.reject(new ApiError('not_found', 404, null)));
+    renderList({ deleteExpense, onChanged });
+
+    clickDelete('Dinner');
+    confirmDelete();
+
+    await waitFor(() => expect(screen.getByText(NOT_FOUND_MESSAGE)).toBeTruthy());
+    expect(onChanged).not.toHaveBeenCalled();
   });
 });

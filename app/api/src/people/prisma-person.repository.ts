@@ -116,17 +116,25 @@ export class PrismaPersonRepository implements PersonRepository {
   }
 
   /**
-   * Returns true when the person is the payer of an expense or has a share in one (F3.R10, F4.R12).
-   * Runs inside the removal transaction, after the owner-scoped delete. Payments (F6) are not
-   * checked yet and will be added when F6 lands.
+   * Returns true when the person is the payer of an expense or has a share in one (F3.R10, F4.R12),
+   * or is the payer or payee of a payment (F6.R15).
+   * Runs inside the removal transaction, after the owner-scoped delete.
    */
   private async isInUse(tx: Prisma.TransactionClient, personId: string): Promise<boolean> {
-    const count = await tx.expense.count({
+    const expenseCount = await tx.expense.count({
       where: {
         OR: [{ payerId: personId }, { shares: { some: { personId } } }],
       },
     });
-    return count > 0;
+    if (expenseCount > 0) {
+      return true;
+    }
+    const paymentCount = await tx.payment.count({
+      where: {
+        OR: [{ payerId: personId }, { payeeId: personId }],
+      },
+    });
+    return paymentCount > 0;
   }
 }
 
