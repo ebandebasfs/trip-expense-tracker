@@ -13,6 +13,11 @@ Throwaway feature for testing /feature-loop. It is never merged.
 - F0.R6: double(n) returns n times 2.
 - F0.R7: square(n) returns n multiplied by itself.
 - F0.R8: negate(n) returns n with its sign flipped.
+- F0.R9: triple(n) returns n times 3.
+- F0.R10: half(n) returns n divided by 2.
+- F0.R11: isOdd(n) returns true when n is odd, otherwise false.
+- F0.R12: increment(n) returns n plus 1.
+- F0.R13: decrement(n) returns n minus 1.
 
 ## Acceptance criteria
 - F0.AC1: greet("Ana") returns "Hello, Ana!".
@@ -23,3 +28,8 @@ Throwaway feature for testing /feature-loop. It is never merged.
 - F0.AC6: double(4) returns 8.
 - F0.AC7: square(3) returns 9.
 - F0.AC8: negate(7) returns -7.
+- F0.AC9: triple(3) returns 9.
+- F0.AC10: half(8) returns 4.
+- F0.AC11: isOdd(3) returns true.
+- F0.AC12: increment(1) returns 2.
+- F0.AC13: decrement(1) returns 0.

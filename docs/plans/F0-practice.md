@@ -51,3 +51,33 @@ _Status: Approved · Spec: [F0-practice.md](../specs/features/F0-practice.md)_
 - **Does:** `negate(n)` returns -n.
 - **Covers:** F0.R8, F0.AC8
 - **Done when:** `npm test -w app/api -- -t "\bF0\.AC8\b"` passes.
+
+### F0.T9 Triple function
+- **Files:** `app/api/src/domain/practice-triple.ts` (new), `app/api/src/domain/practice-triple.spec.ts` (new)
+- **Does:** `triple(n)` returns n * 3.
+- **Covers:** F0.R9, F0.AC9
+- **Done when:** `npm test -w app/api -- -t "\bF0\.AC9\b"` passes.
+
+### F0.T10 Half function
+- **Files:** `app/api/src/domain/practice-half.ts` (new), `app/api/src/domain/practice-half.spec.ts` (new)
+- **Does:** `half(n)` returns n / 2.
+- **Covers:** F0.R10, F0.AC10
+- **Done when:** `npm test -w app/api -- -t "\bF0\.AC10\b"` passes.
+
+### F0.T11 isOdd function
+- **Files:** `app/api/src/domain/practice-is-odd.ts` (new), `app/api/src/domain/practice-is-odd.spec.ts` (new)
+- **Does:** `isOdd(n)` returns true when n is odd, otherwise false.
+- **Covers:** F0.R11, F0.AC11
+- **Done when:** `npm test -w app/api -- -t "\bF0\.AC11\b"` passes.
+
+### F0.T12 Increment function
+- **Files:** `app/api/src/domain/practice-increment.ts` (new), `app/api/src/domain/practice-increment.spec.ts` (new)
+- **Does:** `increment(n)` returns n + 1.
+- **Covers:** F0.R12, F0.AC12
+- **Done when:** `npm test -w app/api -- -t "\bF0\.AC12\b"` passes.
+
+### F0.T13 Decrement function
+- **Files:** `app/api/src/domain/practice-decrement.ts` (new), `app/api/src/domain/practice-decrement.spec.ts` (new)
+- **Does:** `decrement(n)` returns n - 1.
+- **Covers:** F0.R13, F0.AC13
+- **Done when:** `npm test -w app/api -- -t "\bF0\.AC13\b"` passes.
