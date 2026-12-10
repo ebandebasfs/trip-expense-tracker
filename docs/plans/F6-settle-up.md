@@ -14,7 +14,7 @@ Notes for review:
 ## Tasks
 
 ### F6.T1 Payment term in balances (pure domain)
-- **Files:** `app/api/src/domain/balance-rules.ts` (changed: `computeBalances` takes a third argument, `payments`), `app/api/src/domain/balance-rules.spec.ts` (changed: F5's calls pass `[]`; new payment tests)
+- **Files:** `app/api/src/domain/balance-rules.ts` (changed: `computeBalances` takes a third argument, `payments`), `app/api/src/domain/balance-rules.spec.ts` (changed: F5's calls pass `[]`; new payment tests), `app/api/src/balances/balances.service.ts` (changed: passes `[]` as payments until F6.T4)
 - **Does:** A payment `{ payerId, payeeId, amountCents }` adds its amount to the payer's balance and subtracts it from the payee's (R4). Balances still add up to exactly zero (R5). Integer cents only. No Nest or Prisma imports.
 - **Covers:** F6.R13, F6.AC8
 - **Done when:** `npm test -w app/api -- -t "\bF6\.AC8\b"` passes, and `npm test -w app/api -- -t "\bF5\.AC(1|2|3|5|10)\b"` still passes.
@@ -139,6 +139,7 @@ Code review also needed for the unit-tested rows:
 - Integration and end-to-end tests (project rules). The spec's test plan lists the two-tab race and the trip-page refresh for browser or database checks. Both are covered by code review or a component test (see the Decisions log).
 
 ## Decisions log
+- 2026-12-10: F6.T1 also changes `balances.service.ts`, passing `[]` as payments until F6.T4 passes the real ones. Reason: the new required argument breaks the build, and T1 did not list the file.
 - 2026-11-19: Suggestion rule → pure `suggestPayments` in `app/api/src/domain/settle-rules.ts`, integer cents, ties by trip order. Reason: R6 and F6.R2 are tested with plain arrays and need no database.
 - 2026-11-19: Payment term → `computeBalances` takes payments as a third argument. F5's calls pass `[]`. Reason: F5's decision left the payment term to F6, which extends this function.
 - 2026-11-19: Stale check runs inside the record transaction → the repository takes a pure `decide(ledger)` from the service. Reason: the check and the insert must share one transaction (F6.R7), and the rule stays out of Prisma.
