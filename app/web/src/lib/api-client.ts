@@ -50,6 +50,34 @@ export interface Balance {
   balance_cents: number;
 }
 
+/** A suggested payment from the settle-up read, in calculated order (F6.R2). Amounts are whole cents (F6.R4). */
+export interface SuggestedPayment {
+  payer: Person;
+  payee: Person;
+  amount_cents: number;
+}
+
+/** A recorded payment, newest added first (F6.R9). Amounts are whole cents (F6.R4). */
+export interface Payment {
+  id: string;
+  payer: Person;
+  payee: Person;
+  amount_cents: number;
+}
+
+/** The settle-up read: suggestions and recorded payments (F6.R2, F6.R9). */
+export interface SettleUp {
+  suggestions: SuggestedPayment[];
+  payments: Payment[];
+}
+
+/** Body of a record-payment request. Amounts are whole cents (F6.R4). */
+export interface NewPayment {
+  payer_id: string;
+  payee_id: string;
+  amount_cents: number;
+}
+
 /** Body of an add request. The amount is text so the server can check its exact form (F4.R3). */
 export interface NewExpense {
   description: string;
@@ -288,6 +316,29 @@ export function createApiClient(options: ApiClientOptions = {}) {
         await send('GET', `/trips/${encodeURIComponent(tripId)}/balances`),
       );
       return body.balances;
+    },
+
+    /** Reads a trip's settle-up suggestions and recorded payments (F6.R2, F6.R9). A failure rejects with the server code, e.g. not_found. */
+    async getSettleUp(tripId: string): Promise<SettleUp> {
+      return readSuccessJson<SettleUp>(
+        await send('GET', `/trips/${encodeURIComponent(tripId)}/settle-up`),
+      );
+    },
+
+    /** Records a payment for a suggestion (F6.AC5). A suggestion that no longer matches rejects with stale_suggestion (F6.AC6). */
+    async recordPayment(tripId: string, payment: NewPayment): Promise<Payment> {
+      const body = await readSuccessJson<{ payment: Payment }>(
+        await send('POST', `/trips/${encodeURIComponent(tripId)}/payments`, payment),
+      );
+      return body.payment;
+    },
+
+    /** Deletes a recorded payment after the user confirmed (F6.R14). A payment not on the trip rejects with payment_not_found (F6.AC10). */
+    async deletePayment(tripId: string, paymentId: string): Promise<void> {
+      await send(
+        'DELETE',
+        `/trips/${encodeURIComponent(tripId)}/payments/${encodeURIComponent(paymentId)}`,
+      );
     },
   };
 }
