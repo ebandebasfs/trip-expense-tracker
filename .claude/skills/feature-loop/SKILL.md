@@ -33,10 +33,11 @@ Stop, say why, and change nothing if any of these fail:
 - Run `git log --format=%s`. A task is done if a subject starts with `F<N>.T<k>:`. Keep the colon, so T1 does not match T10.
 - Show the done tasks and the remaining tasks.
 - If no tasks remain, go to section 7.
+- This run's batch is the first 5 remaining tasks. Say which ones they are. Never hand off a task outside the batch.
 
 ## 4. Per-task cycle
 
-Run this for each remaining task, in plan order. One task at a time. Never run the developer agent in parallel.
+Run this for each task in this run's batch, in plan order. One task at a time. Never run the developer agent in parallel.
 
 a. **Hand off.** Call the `developer` agent (Agent tool, `subagent_type: developer`). Send only:
 - the task ID and title, and its Files, Does, Covers and Done when lines, copied exactly from the plan;
@@ -56,7 +57,7 @@ e. **Scope.** Run `git status --porcelain -uall`, ignoring `docs/activities-outp
 
 f. **Commit.** Stage the task's changed paths by name with `git add <paths>`. Never use `git add -A`, and never stage anything under `docs/activities-outputs/`. Run `git commit -m "F<N>.T<k>: <title>"`. Do not ask first.
 
-g. **Count.** Add one to this run's commit count. If every task in the plan now has a commit, go to section 7. Otherwise, if this run has committed five tasks, go to section 6. Otherwise, go to the next task.
+g. **Next.** Go to the next task in the batch. When the batch is finished: if every task in the plan has a commit, go to section 7. Otherwise, go to section 6.
 
 ## 5. Stop rule
 
@@ -72,7 +73,7 @@ Never ask "continue?" between tasks. When stopping:
 
 ## 6. Batch limit
 
-Commit at most 5 tasks per run. When five tasks are committed in this run and tasks remain, stop. Say how many tasks are left, and list their IDs. Ask the user to run `/feature-loop F<N> <target-branch>` again for the next batch. Do not open a PR.
+Commit at most 5 tasks per run. When the batch is finished and tasks remain, stop. Say how many tasks are left, and list their IDs. Ask the user to run `/feature-loop F<N> <target-branch>` again for the next batch. Do not open a PR.
 
 ## 7. Finish
 
