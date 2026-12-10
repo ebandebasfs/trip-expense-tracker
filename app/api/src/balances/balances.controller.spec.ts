@@ -33,7 +33,7 @@ class FakeSessionRepository implements SessionRepository {
 
 /** In-memory balance repository. Holds one trip per owner, and returns null for anyone else. */
 class FakeBalanceRepository implements BalanceRepository {
-  source: BalanceSourceRecord | null = { people: [], expenses: [] };
+  source: BalanceSourceRecord | null = { people: [], expenses: [], payments: [] };
   readonly owners: string[] = [];
 
   async loadForOwner(userId: string, _tripId: string): Promise<BalanceSourceRecord | null> {
@@ -78,6 +78,7 @@ describe('BalancesController', () => {
         { id: 'person-2', name: 'Lee' },
       ],
       expenses: [],
+      payments: [],
     };
 
     const body = await controller.list(requestWith('user-1'), TRIP);
@@ -92,7 +93,7 @@ describe('BalancesController', () => {
 
   it('F5.AC6 a trip with no people returns 200 shape with an empty balances array', async () => {
     const { repository, controller } = setup();
-    repository.source = { people: [], expenses: [] };
+    repository.source = { people: [], expenses: [], payments: [] };
 
     const body = await controller.list(requestWith('user-1'), TRIP);
 
