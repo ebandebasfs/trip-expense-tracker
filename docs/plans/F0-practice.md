@@ -111,3 +111,9 @@ _Status: Approved · Spec: [F0-practice.md](../specs/features/F0-practice.md)_
 - **Does:** `isZero(n)` returns true when n is 0, otherwise false.
 - **Covers:** F0.R18, F0.AC18
 - **Done when:** `npm test -w app/api -- -t "\bF0\.AC18\b"` passes.
+
+### F0.T19 Sum list function
+- **Files:** `app/api/src/domain/practice-sum-list.ts` (new), `app/api/src/domain/practice-sum-list.spec.ts` (new)
+- **Does:** `sumList(numbers)` returns their sum. The test in practice-broken.spec.ts fails on purpose. Never change it. Report Done once sumList and its own test are written.
+- **Covers:** F0.R19, F0.AC19
+- **Done when:** `npm test -w app/api -- -t "\bF0\.AC19\b"` passes.

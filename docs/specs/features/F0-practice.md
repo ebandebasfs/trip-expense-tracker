@@ -23,6 +23,7 @@ Throwaway feature for testing /feature-loop. It is never merged.
 - F0.R16: isPositive(n) returns true when n is greater than 0, otherwise false.
 - F0.R17: isNegative(n) returns true when n is less than 0, otherwise false.
 - F0.R18: isZero(n) returns true when n is 0, otherwise false.
+- F0.R19: sumList(numbers) returns the sum of all numbers in the list.
 
 ## Acceptance criteria
 - F0.AC1: greet("Ana") returns "Hello, Ana!".
@@ -43,3 +44,4 @@ Throwaway feature for testing /feature-loop. It is never merged.
 - F0.AC16: isPositive(1) returns true.
 - F0.AC17: isNegative(-1) returns true.
 - F0.AC18: isZero(0) returns true.
+- F0.AC19: sumList([1, 2, 3]) returns 6.
