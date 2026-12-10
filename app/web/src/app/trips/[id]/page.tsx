@@ -5,6 +5,7 @@ import { useParams } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import { AddPersonForm } from '../../../components/add-person-form';
 import { ExpenseForm } from '../../../components/expense-form';
+import { BalancesPanel } from '../../../components/balances-panel';
 import { ExpenseList } from '../../../components/expense-list';
 import { PeopleList } from '../../../components/people-list';
 import { Card, CardContent } from '../../../components/ui/card';
@@ -28,9 +29,9 @@ function isNotFound(error: unknown): boolean {
 
 /**
  * Trip page (F2.R9, F3 spec People, F4 spec Expenses). Shows the trip name, then the People section,
- * then the Expenses section. The page holds the trip's people, so the expense form and the People
- * section read the same list. A missing trip and another user's trip both get the same not-found
- * message. A logged-out visitor is sent to Log in by the route rules (F1.T11).
+ * then the Expenses section, then the Balances section (F5 spec). The page holds the trip's people, so
+ * the expense form and the People section read the same list. A missing trip and another user's trip
+ * both get the same not-found message. A logged-out visitor is sent to Log in by the route rules (F1.T11).
  */
 export default function TripPage() {
   const params = useParams<{ id: string }>();
@@ -54,6 +55,9 @@ export default function TripPage() {
   const [expensesFailed, setExpensesFailed] = useState(false);
   // The Expenses heading. The list moves focus here after a delete (F4.AC10).
   const expensesHeadingRef = useRef<HTMLHeadingElement>(null);
+
+  // Bumped after each saved change, so the Balances section reloads without a page reload (F5.R13).
+  const [balanceVersion, setBalanceVersion] = useState(0);
 
   useEffect(() => {
     let active = true;
@@ -143,6 +147,12 @@ export default function TripPage() {
   // A saved person goes to the bottom of the list, without a reload (F3.AC1).
   function handlePersonAdded(person: Person) {
     setPeople((current) => [...current, person]);
+    setBalanceVersion((version) => version + 1);
+  }
+
+  // A removed person's balance is dropped by the Balances reload (F5.R13).
+  function handlePersonRemoved() {
+    setBalanceVersion((version) => version + 1);
   }
 
   // A removed person leaves the page's list too, so the expense form stops offering them. A person
@@ -162,6 +172,12 @@ export default function TripPage() {
   // A saved expense goes to the top of the list, without a reload (F4.AC1).
   function handleExpenseAdded(expense: Expense) {
     setExpenses((current) => [expense, ...current]);
+    setBalanceVersion((version) => version + 1);
+  }
+
+  // A deleted expense is dropped from the Balances figures by a reload (F5.R13).
+  function handleExpenseDeleted() {
+    setBalanceVersion((version) => version + 1);
   }
 
   return (
@@ -206,6 +222,7 @@ export default function TripPage() {
               loading={peopleLoading}
               removePerson={removePersonFromTrip}
               headingRef={peopleHeadingRef}
+              onChanged={handlePersonRemoved}
             />
           )}
         </section>
@@ -237,10 +254,13 @@ export default function TripPage() {
               loading={expensesLoading}
               deleteExpense={(expenseId) => apiClient.deleteExpense(id, expenseId)}
               headingRef={expensesHeadingRef}
+              onChanged={handleExpenseDeleted}
             />
           )}
         </section>
       )}
+
+      {trip !== null && <BalancesPanel tripId={id} refreshKey={balanceVersion} />}
     </main>
   );
 }
