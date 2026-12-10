@@ -33,7 +33,7 @@ Stop, say why, and change nothing if any of these fail:
 - Run `git log --format=%s`. A task is done if a subject starts with `F<N>.T<k>:`. Keep the colon, so T1 does not match T10.
 - Show the done tasks and the remaining tasks.
 - If no tasks remain, go to section 7.
-- This run's batch is the first 5 remaining tasks. Say which ones they are. Never hand off a task outside the batch.
+- This run's batch is the first 5 remaining tasks. List them numbered 1 to 5. Never hand off a task outside the batch.
 
 ## 4. Per-task cycle
 
@@ -57,7 +57,7 @@ e. **Scope.** Run `git status --porcelain -uall`, ignoring `docs/activities-outp
 
 f. **Commit.** Stage the task's changed paths by name with `git add <paths>`. Never use `git add -A`, and never stage anything under `docs/activities-outputs/`. Run `git commit -m "F<N>.T<k>: <title>"`. Do not ask first.
 
-g. **Next.** Go to the next task in the batch. When the batch is finished: if every task in the plan has a commit, go to section 7. Otherwise, go to section 6.
+g. **Next.** Write `Committed <n> of <total> in this batch`. If <n> equals <total>, the batch is over: do not call the developer agent again, even if the plan has more tasks. Go to section 7 if every task in the plan has a commit, otherwise go to section 6. Only if <n> is less than <total>, go to step a for the next task.
 
 ## 5. Stop rule
 
