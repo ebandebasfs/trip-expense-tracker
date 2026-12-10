@@ -51,7 +51,7 @@ b. **Read the report.** If it says Blocked or Partial, go to section 5. Keep the
 
 c. **Check.** If it says Done, rerun each command in the task's "Done when" line yourself. Skip long-running servers such as `npm run dev`, and list them for the user as manual checks. "No tests found" or 0 tests passed is a failure, unless the task's Covers line says it has no ACs.
 
-d. **Retry.** If a check fails, you must call the developer agent again with the same task, plus the failing output. Do this even if you think a retry cannot fix it. Do not stop or ask the user about a failing check until all 3 retries have run. Retry at most 3 times, so at most 4 agent runs per task. After each run, repeat step c. If it still fails, go to section 5.
+d. **Retry.** If a check fails, you must call the developer agent again with the same task, plus the failing output. Do this even if you think a retry cannot fix it. Do not stop or ask the user about a failing check until all 3 retries have run. Retry at most 3 times, so at most 4 agent runs per task. After each run, repeat step c. If it still fails, go to section 5. A Blocked or Partial report on any retry still stops the loop at once, even if the check passes: go to section 5 and commit nothing.
 
 e. **Scope.** Run `git status --porcelain -uall`, ignoring `docs/activities-outputs/`. Every other changed path must be in the task's Files list. The exception is `package.json` and `package-lock.json` for dependency changes, which are allowed. Anything else needs a person: go to section 5.
 
