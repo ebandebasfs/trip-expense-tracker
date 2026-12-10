@@ -18,6 +18,11 @@ Throwaway feature for testing /feature-loop. It is never merged.
 - F0.R11: isOdd(n) returns true when n is odd, otherwise false.
 - F0.R12: increment(n) returns n plus 1.
 - F0.R13: decrement(n) returns n minus 1.
+- F0.R14: quadruple(n) returns n times 4.
+- F0.R15: cube(n) returns n multiplied by itself twice.
+- F0.R16: isPositive(n) returns true when n is greater than 0, otherwise false.
+- F0.R17: isNegative(n) returns true when n is less than 0, otherwise false.
+- F0.R18: isZero(n) returns true when n is 0, otherwise false.
 
 ## Acceptance criteria
 - F0.AC1: greet("Ana") returns "Hello, Ana!".
@@ -33,3 +38,8 @@ Throwaway feature for testing /feature-loop. It is never merged.
 - F0.AC11: isOdd(3) returns true.
 - F0.AC12: increment(1) returns 2.
 - F0.AC13: decrement(1) returns 0.
+- F0.AC14: quadruple(2) returns 8.
+- F0.AC15: cube(2) returns 8.
+- F0.AC16: isPositive(1) returns true.
+- F0.AC17: isNegative(-1) returns true.
+- F0.AC18: isZero(0) returns true.

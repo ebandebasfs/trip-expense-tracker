@@ -81,3 +81,33 @@ _Status: Approved · Spec: [F0-practice.md](../specs/features/F0-practice.md)_
 - **Does:** `decrement(n)` returns n - 1.
 - **Covers:** F0.R13, F0.AC13
 - **Done when:** `npm test -w app/api -- -t "\bF0\.AC13\b"` passes.
+
+### F0.T14 Quadruple function
+- **Files:** `app/api/src/domain/practice-quadruple.ts` (new), `app/api/src/domain/practice-quadruple.spec.ts` (new)
+- **Does:** `quadruple(n)` returns n * 4.
+- **Covers:** F0.R14, F0.AC14
+- **Done when:** `npm test -w app/api -- -t "\bF0\.AC14\b"` passes.
+
+### F0.T15 Cube function
+- **Files:** `app/api/src/domain/practice-cube.ts` (new), `app/api/src/domain/practice-cube.spec.ts` (new)
+- **Does:** `cube(n)` returns n * n * n.
+- **Covers:** F0.R15, F0.AC15
+- **Done when:** `npm test -w app/api -- -t "\bF0\.AC15\b"` passes.
+
+### F0.T16 isPositive function
+- **Files:** `app/api/src/domain/practice-is-positive.ts` (new), `app/api/src/domain/practice-is-positive.spec.ts` (new)
+- **Does:** `isPositive(n)` returns true when n is greater than 0, otherwise false.
+- **Covers:** F0.R16, F0.AC16
+- **Done when:** `npm test -w app/api -- -t "\bF0\.AC16\b"` passes.
+
+### F0.T17 isNegative function
+- **Files:** `app/api/src/domain/practice-is-negative.ts` (new), `app/api/src/domain/practice-is-negative.spec.ts` (new)
+- **Does:** `isNegative(n)` returns true when n is less than 0, otherwise false.
+- **Covers:** F0.R17, F0.AC17
+- **Done when:** `npm test -w app/api -- -t "\bF0\.AC17\b"` passes.
+
+### F0.T18 isZero function
+- **Files:** `app/api/src/domain/practice-is-zero.ts` (new), `app/api/src/domain/practice-is-zero.spec.ts` (new)
+- **Does:** `isZero(n)` returns true when n is 0, otherwise false.
+- **Covers:** F0.R18, F0.AC18
+- **Done when:** `npm test -w app/api -- -t "\bF0\.AC18\b"` passes.
