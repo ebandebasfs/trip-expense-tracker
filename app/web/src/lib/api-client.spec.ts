@@ -519,4 +519,31 @@ describe('api-client', () => {
     });
     expect(redirectToLogin).not.toHaveBeenCalled();
   });
+
+  it('F5.AC8 listBalances gets /api/trips/:id/balances same-origin and returns the balances in server order', async () => {
+    const balances = [
+      { person_id: 'p1', name: 'Sam', balance_cents: 5000 },
+      { person_id: 'p2', name: 'Alex', balance_cents: -1000 },
+    ];
+    const { client, fetchImpl } = setup(fakeResponse(200, { balances }));
+
+    const listed = await client.listBalances('trip-1');
+    expect(listed).toEqual(balances);
+    expect(listed).not.toHaveProperty('balances');
+
+    expect(fetchImpl).toHaveBeenCalledWith(
+      '/api/trips/trip-1/balances',
+      expect.objectContaining({ method: 'GET', credentials: 'same-origin', body: undefined }),
+    );
+  });
+
+  it('F5.AC8 a failed listBalances rejects with the server error code and returns no balances', async () => {
+    const { client, redirectToLogin } = setup(fakeResponse(404, { error: 'not_found' }));
+
+    const failure = await client.listBalances('trip-of-user-a').catch((error: unknown) => error);
+
+    expect(failure).toBeInstanceOf(ApiError);
+    expect(failure).toMatchObject({ status: 404, message: 'not_found', field: null });
+    expect(redirectToLogin).not.toHaveBeenCalled();
+  });
 });
