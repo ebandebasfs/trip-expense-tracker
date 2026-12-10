@@ -2,7 +2,8 @@
  * Balance calculation (F5.R1 to F5.R3, F5.R7). Pure domain code: no Nest or Prisma.
  *
  * A person's balance is what they paid minus their total shares (F5.R1).
- * Payments are added in F6, so the payment terms are zero for now.
+ * Each payment adds to the payer's balance and subtracts from the payee's (F6.R13),
+ * so the balances still add up to zero (F5.R3).
  * All amounts are integer cents.
  */
 
@@ -21,6 +22,13 @@ export interface BalanceExpense {
   shares: BalanceShare[];
 }
 
+/** A settle-up payment: the payer hands money to the payee (F6.R13). */
+export interface BalancePayment {
+  payerId: string;
+  payeeId: string;
+  amountCents: number;
+}
+
 export interface PersonBalance {
   personId: string;
   balanceCents: number;
@@ -34,12 +42,13 @@ function assertCents(value: number, label: string): void {
 
 /**
  * Returns one balance per person, in the order the people were given.
- * People with no expenses get zero (F5.R7). Throws if an expense refers to a
- * payer or share holder who is not in `people`, or if an amount is not an integer.
+ * People with no expenses get zero (F5.R7). Throws if an expense or payment refers to a
+ * person who is not in `people`, or if an amount is not an integer.
  */
 export function computeBalances(
   people: BalancePerson[],
   expenses: BalanceExpense[],
+  payments: BalancePayment[],
 ): PersonBalance[] {
   const totals = new Map<string, number>();
   for (const person of people) {
@@ -61,6 +70,12 @@ export function computeBalances(
       assertCents(share.shareCents, 'shareCents');
       credit(share.personId, -share.shareCents);
     }
+  }
+
+  for (const payment of payments) {
+    assertCents(payment.amountCents, 'amountCents');
+    credit(payment.payerId, payment.amountCents);
+    credit(payment.payeeId, -payment.amountCents);
   }
 
   return people.map((person) => ({

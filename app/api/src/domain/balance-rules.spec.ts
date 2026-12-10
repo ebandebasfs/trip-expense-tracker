@@ -81,7 +81,7 @@ describe('balance-rules', () => {
         },
       ];
 
-      expect(computeBalances(trip, expenses)).toEqual([
+      expect(computeBalances(trip, expenses, [])).toEqual([
         { personId: 'sam', balanceCents: 5000 },
         { personId: 'alex', balanceCents: -1000 },
         { personId: 'jo', balanceCents: -4000 },
@@ -102,7 +102,7 @@ describe('balance-rules', () => {
         },
       ];
 
-      const balances = computeBalances(trip, expenses);
+      const balances = computeBalances(trip, expenses, []);
       expect(balances).toEqual([
         { personId: 'sam', balanceCents: 666 },
         { personId: 'alex', balanceCents: -333 },
@@ -112,7 +112,7 @@ describe('balance-rules', () => {
     });
 
     it('F5.AC5 gives every person zero when the trip has people and no expenses', () => {
-      expect(computeBalances(trip, [])).toEqual([
+      expect(computeBalances(trip, [], [])).toEqual([
         { personId: 'sam', balanceCents: 0 },
         { personId: 'alex', balanceCents: 0 },
         { personId: 'jo', balanceCents: 0 },
@@ -120,7 +120,7 @@ describe('balance-rules', () => {
     });
 
     it('F5.AC5 returns an empty list when the trip has no people', () => {
-      expect(computeBalances([], [])).toEqual([]);
+      expect(computeBalances([], [], [])).toEqual([]);
     });
 
     it('F5.AC10 gives a re-added person zero, because the new person has no expenses', () => {
@@ -138,7 +138,7 @@ describe('balance-rules', () => {
         },
       ];
 
-      const balances = computeBalances([sam, alex, reAddedJo], expenses);
+      const balances = computeBalances([sam, alex, reAddedJo], expenses, []);
       expect(balances).toContainEqual({ personId: 'jo-2', balanceCents: 0 });
       expect(sumIsZero(balances)).toBe(true);
     });
@@ -155,7 +155,7 @@ describe('balance-rules', () => {
         },
       ];
 
-      expect(computeBalances([jo, sam, alex], expenses)).toEqual([
+      expect(computeBalances([jo, sam, alex], expenses, [])).toEqual([
         { personId: 'jo', balanceCents: 200 },
         { personId: 'sam', balanceCents: 0 },
         { personId: 'alex', balanceCents: -200 },
@@ -166,26 +166,77 @@ describe('balance-rules', () => {
       const expenses: BalanceExpense[] = [
         { payerId: 'nobody', amountCents: 100, shares: [{ personId: 'sam', shareCents: 100 }] },
       ];
-      expect(() => computeBalances(trip, expenses)).toThrow(RangeError);
+      expect(() => computeBalances(trip, expenses, [])).toThrow(RangeError);
     });
 
     it('F5.R2 rejects a share for a person who is not on the trip', () => {
       const expenses: BalanceExpense[] = [
         { payerId: 'sam', amountCents: 100, shares: [{ personId: 'nobody', shareCents: 100 }] },
       ];
-      expect(() => computeBalances(trip, expenses)).toThrow(RangeError);
+      expect(() => computeBalances(trip, expenses, [])).toThrow(RangeError);
     });
 
     it('F5.R2 rejects amounts that are not whole cents', () => {
       const fractional: BalanceExpense[] = [
         { payerId: 'sam', amountCents: 10.5, shares: [{ personId: 'sam', shareCents: 10 }] },
       ];
-      expect(() => computeBalances(trip, fractional)).toThrow(RangeError);
+      expect(() => computeBalances(trip, fractional, [])).toThrow(RangeError);
 
       const fractionalShare: BalanceExpense[] = [
         { payerId: 'sam', amountCents: 10, shares: [{ personId: 'sam', shareCents: 9.5 }] },
       ];
-      expect(() => computeBalances(trip, fractionalShare)).toThrow(RangeError);
+      expect(() => computeBalances(trip, fractionalShare, [])).toThrow(RangeError);
+    });
+
+    it('F6.AC8 raises the payer balance and lowers the payee balance by the payment amount', () => {
+      // Sam paid Alex 25.00 to settle up. Nothing else on the trip.
+      const payments = [{ payerId: 'sam', payeeId: 'alex', amountCents: 2500 }];
+
+      expect(computeBalances(trip, [], payments)).toEqual([
+        { personId: 'sam', balanceCents: 2500 },
+        { personId: 'alex', balanceCents: -2500 },
+        { personId: 'jo', balanceCents: 0 },
+      ]);
+    });
+
+    it('F6.AC8 adds a payment to the balances from expenses and keeps the sum at zero', () => {
+      const expenses: BalanceExpense[] = [
+        {
+          // Sam paid 90.00, shared equally by Sam, Alex and Jo (example 1).
+          payerId: 'sam',
+          amountCents: 9000,
+          shares: [
+            { personId: 'sam', shareCents: 3000 },
+            { personId: 'alex', shareCents: 3000 },
+            { personId: 'jo', shareCents: 3000 },
+          ],
+        },
+      ];
+      // Jo pays Sam 10.00 back.
+      const payments = [{ payerId: 'jo', payeeId: 'sam', amountCents: 1000 }];
+
+      const balances = computeBalances(trip, expenses, payments);
+      expect(balances).toEqual([
+        { personId: 'sam', balanceCents: 5000 },
+        { personId: 'alex', balanceCents: -3000 },
+        { personId: 'jo', balanceCents: -2000 },
+      ]);
+      expect(sumIsZero(balances)).toBe(true);
+    });
+
+    it('F6.AC8 rejects a payment whose payer or payee is not on the trip', () => {
+      expect(() =>
+        computeBalances(trip, [], [{ payerId: 'nobody', payeeId: 'sam', amountCents: 100 }]),
+      ).toThrow(RangeError);
+      expect(() =>
+        computeBalances(trip, [], [{ payerId: 'sam', payeeId: 'nobody', amountCents: 100 }]),
+      ).toThrow(RangeError);
+    });
+
+    it('F6.AC8 rejects a payment amount that is not whole cents', () => {
+      expect(() =>
+        computeBalances(trip, [], [{ payerId: 'sam', payeeId: 'alex', amountCents: 10.5 }]),
+      ).toThrow(RangeError);
     });
   });
 
@@ -226,7 +277,7 @@ describe('balance-rules', () => {
           });
         }
 
-        const balances = computeBalances(people, expenses);
+        const balances = computeBalances(people, expenses, []);
         expect(balances).toHaveLength(peopleCount);
         expect(sumIsZero(balances)).toBe(true);
       }
