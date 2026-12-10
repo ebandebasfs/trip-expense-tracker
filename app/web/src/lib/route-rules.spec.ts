@@ -12,6 +12,10 @@ describe('route-rules', () => {
     expect(routeFor('/trips/abc/expenses', false)).toBe(LOGIN_PATH);
   });
 
+  it('F6.AC14 a logged-out visitor on a trip page, where Settle up is, goes to Log in', () => {
+    expect(routeFor('/trips/abc', false)).toBe(LOGIN_PATH);
+  });
+
   it('F1.AC10 a logged-out visitor on a path that only starts with /trips is not redirected', () => {
     expect(routeFor('/tripsfoo', false)).toBeNull();
   });

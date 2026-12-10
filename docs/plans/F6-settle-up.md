@@ -14,7 +14,7 @@ Notes for review:
 ## Tasks
 
 ### F6.T1 Payment term in balances (pure domain)
-- **Files:** `app/api/src/domain/balance-rules.ts` (changed: `computeBalances` takes a third argument, `payments`), `app/api/src/domain/balance-rules.spec.ts` (changed: F5's calls pass `[]`; new payment tests)
+- **Files:** `app/api/src/domain/balance-rules.ts` (changed: `computeBalances` takes a third argument, `payments`), `app/api/src/domain/balance-rules.spec.ts` (changed: F5's calls pass `[]`; new payment tests), `app/api/src/balances/balances.service.ts` (changed: passes `[]` as payments until F6.T4)
 - **Does:** A payment `{ payerId, payeeId, amountCents }` adds its amount to the payer's balance and subtracts it from the payee's (R4). Balances still add up to exactly zero (R5). Integer cents only. No Nest or Prisma imports.
 - **Covers:** F6.R13, F6.AC8
 - **Done when:** `npm test -w app/api -- -t "\bF6\.AC8\b"` passes, and `npm test -w app/api -- -t "\bF5\.AC(1|2|3|5|10)\b"` still passes.
@@ -32,7 +32,7 @@ Notes for review:
 - **Done when:** `npm run db:migrate -w app/api` applies the migration to an empty database and exits 0, and `npm run build -w app/api` exits 0. Code review checks the foreign key actions, the integer column and the indexes (see the notes under the coverage table).
 
 ### F6.T4 Balance read includes payments
-- **Files:** `app/api/src/balances/ledger-read.ts` (new: `readLedgerForOwner(tx, userId, tripId)`), `app/api/src/balances/balance.repository.ts` (changed: the result adds `payments`), `app/api/src/balances/prisma-balance.repository.ts` (changed: uses `readLedgerForOwner` inside its `$transaction`), `app/api/src/balances/balances.service.ts` (changed: passes payments to `computeBalances`), `app/api/src/balances/balances.service.spec.ts` (changed)
+- **Files:** `app/api/src/balances/ledger-read.ts` (new: `readLedgerForOwner(tx, userId, tripId)`), `app/api/src/balances/balance.repository.ts` (changed: the result adds `payments`), `app/api/src/balances/prisma-balance.repository.ts` (changed: uses `readLedgerForOwner` inside its `$transaction`), `app/api/src/balances/balances.service.ts` (changed: passes payments to `computeBalances`), `app/api/src/balances/balances.service.spec.ts` (changed), `app/api/src/balances/balances.controller.spec.ts` (changed: adds `payments: []` to its test data)
 - **Does:** `readLedgerForOwner` returns the trip's people in trip order, its expenses with shares, and its payments `{ id, payerId, payeeId, amountCents, createdAt }` newest added first (`createdAt` descending, then `id` descending, as F4.T6). It returns `null` when the trip is not the owner's. The balance read and the payment repository (F6.T6) both use it, so there is one snapshot query and one owner filter. The balances service passes payments into `computeBalances`, so the Balances section (F5) shows payments from now on. Its response shape does not change. The fake repository in the test models payments.
 - **Covers:** F6.R13, F6.R14, F6.AC8
 - **Done when:** `npm test -w app/api -- -t "\bF6\.AC8\b"` passes, and `npm test -w app/api -- -t "\bF5\.AC(3|5|6|9)\b"` still passes. Code review checks the owner filter in `ledger-read.ts` (see the notes under the coverage table).
@@ -139,6 +139,8 @@ Code review also needed for the unit-tested rows:
 - Integration and end-to-end tests (project rules). The spec's test plan lists the two-tab race and the trip-page refresh for browser or database checks. Both are covered by code review or a component test (see the Decisions log).
 
 ## Decisions log
+- 2026-12-10: F6.T4 also changes `balances.controller.spec.ts`, adding `payments: []` to its test data. Reason: `payments` became a required field, and T4 did not list the file.
+- 2026-12-10: F6.T1 also changes `balances.service.ts`, passing `[]` as payments until F6.T4 passes the real ones. Reason: the new required argument breaks the build, and T1 did not list the file.
 - 2026-11-19: Suggestion rule → pure `suggestPayments` in `app/api/src/domain/settle-rules.ts`, integer cents, ties by trip order. Reason: R6 and F6.R2 are tested with plain arrays and need no database.
 - 2026-11-19: Payment term → `computeBalances` takes payments as a third argument. F5's calls pass `[]`. Reason: F5's decision left the payment term to F6, which extends this function.
 - 2026-11-19: Stale check runs inside the record transaction → the repository takes a pure `decide(ledger)` from the service. Reason: the check and the insert must share one transaction (F6.R7), and the rule stays out of Prisma.

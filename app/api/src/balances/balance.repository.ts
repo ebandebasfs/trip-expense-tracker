@@ -17,11 +17,22 @@ export interface BalanceExpenseRecord {
   shares: BalanceShareRecord[];
 }
 
-/** The saved data a trip's balances are calculated from (F5.R2). */
+/** A saved settle-up payment (F6.R13). */
+export interface BalancePaymentRecord {
+  id: string;
+  payerId: string;
+  payeeId: string;
+  amountCents: number;
+  createdAt: Date;
+}
+
+/** The saved data a trip's balances are calculated from (F5.R2, F6.R13). */
 export interface BalanceSourceRecord {
   /** People in trip order (createdAt, then id). */
   people: BalancePersonRecord[];
   expenses: BalanceExpenseRecord[];
+  /** Payments newest added first (createdAt, then id, both descending). */
+  payments: BalancePaymentRecord[];
 }
 
 export interface BalanceRepository {

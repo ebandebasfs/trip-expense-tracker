@@ -14,5 +14,7 @@ import { PrismaBalanceRepository } from './prisma-balance.repository';
     { provide: BALANCE_LOGGER, useClass: NestBalanceLogger },
     BalancesService,
   ],
+  // The payments module reads the same balance repository to check suggestions (F6.R13).
+  exports: [BALANCE_REPOSITORY],
 })
 export class BalancesModule {}

@@ -4,6 +4,7 @@ import {
   BalanceSourceRecord,
   BalancePersonRecord,
   BalanceExpenseRecord,
+  BalancePaymentRecord,
 } from './balance.repository';
 import {
   BalanceLogEvent,
@@ -33,22 +34,44 @@ interface StoredExpense extends BalanceExpenseRecord {
   id: number;
 }
 
+interface StoredPayment extends BalancePaymentRecord {
+  tripOrder: number;
+}
+
 interface FakeTrip {
   ownerId: string;
   people: BalancePersonRecord[];
   expenses: StoredExpense[];
+  payments: StoredPayment[];
 }
 
 /**
- * In-memory BalanceRepository. Models trip owners, people in trip order and saved expenses.
- * Returns copies, so the service cannot change the stored data.
+ * In-memory BalanceRepository. Models trip owners, people in trip order, saved expenses and
+ * payments. Returns copies, so the service cannot change the stored data. Payments come back
+ * newest added first, as the Prisma read does.
  */
 class FakeBalanceRepository implements BalanceRepository {
   readonly trips = new Map<string, FakeTrip>();
   private nextExpenseId = 1;
+  private nextPaymentId = 1;
 
   addTrip(tripId: string, ownerId: string): void {
-    this.trips.set(tripId, { ownerId, people: [], expenses: [] });
+    this.trips.set(tripId, { ownerId, people: [], expenses: [], payments: [] });
+  }
+
+  /** Saves a payment and returns its ID. */
+  addPayment(tripId: string, payment: Omit<BalancePaymentRecord, 'id' | 'createdAt'>): string {
+    const id = `pay-${this.nextPaymentId}`;
+    this.tripOrThrow(tripId).payments.push({
+      id,
+      payerId: payment.payerId,
+      payeeId: payment.payeeId,
+      amountCents: payment.amountCents,
+      createdAt: new Date(0),
+      tripOrder: this.nextPaymentId,
+    });
+    this.nextPaymentId += 1;
+    return id;
   }
 
   addPerson(tripId: string, person: BalancePersonRecord): void {
@@ -85,6 +108,9 @@ class FakeBalanceRepository implements BalanceRepository {
         amountCents: expense.amountCents,
         shares: expense.shares.map((share) => ({ ...share })),
       })),
+      payments: [...trip.payments]
+        .sort((a, b) => b.tripOrder - a.tripOrder)
+        .map(({ tripOrder: _tripOrder, ...payment }) => ({ ...payment })),
     };
   }
 
@@ -294,6 +320,52 @@ describe('BalancesService', () => {
     });
     expect(logger.infoCalls).toEqual([
       { event: 'balances.not_found', ids: { userId: OWNER, tripId: 'no-such-trip' } },
+    ]);
+  });
+
+  it('F6.AC8 a recorded payment raises the payer balance, lowers the payee balance, and the sum stays zero', async () => {
+    const { repo, logger, service } = setUp();
+    repo.addPerson(TRIP, { id: 'p-ana', name: 'Ana' });
+    repo.addPerson(TRIP, { id: 'p-ben', name: 'Ben' });
+    repo.addPerson(TRIP, { id: 'p-cy', name: 'Cy' });
+    repo.addExpense(TRIP, {
+      payerId: 'p-ana',
+      amountCents: 900,
+      shares: [
+        { personId: 'p-ana', shareCents: 300 },
+        { personId: 'p-ben', shareCents: 300 },
+        { personId: 'p-cy', shareCents: 300 },
+      ],
+    });
+    const before = await service.forTrip(OWNER, TRIP);
+    expect(before.map((row) => row.balanceCents)).toEqual([600, -300, -300]);
+
+    repo.addPayment(TRIP, { payerId: 'p-ben', payeeId: 'p-ana', amountCents: 300 });
+    const after = await service.forTrip(OWNER, TRIP);
+
+    expect(after).toEqual([
+      { personId: 'p-ana', name: 'Ana', balanceCents: 300 },
+      { personId: 'p-ben', name: 'Ben', balanceCents: 0 },
+      { personId: 'p-cy', name: 'Cy', balanceCents: -300 },
+    ]);
+    expect(after.reduce((sum, row) => sum + row.balanceCents, 0)).toBe(0);
+    expect(logger.warnCalls).toEqual([]);
+  });
+
+  it('F6.AC8 payments on another trip do not change this trip balances', async () => {
+    const { repo, service } = setUp();
+    repo.addTrip('trip-2', OWNER);
+    repo.addPerson(TRIP, { id: 'p-1', name: 'One' });
+    repo.addPerson(TRIP, { id: 'p-2', name: 'Two' });
+    repo.addPerson('trip-2', { id: 'p-3', name: 'Three' });
+    repo.addPerson('trip-2', { id: 'p-4', name: 'Four' });
+    repo.addPayment('trip-2', { payerId: 'p-3', payeeId: 'p-4', amountCents: 500 });
+
+    const rows = await service.forTrip(OWNER, TRIP);
+
+    expect(rows).toEqual([
+      { personId: 'p-1', name: 'One', balanceCents: 0 },
+      { personId: 'p-2', name: 'Two', balanceCents: 0 },
     ]);
   });
 

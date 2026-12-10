@@ -48,6 +48,7 @@ export class BalancesService {
     const balances = computeBalances(
       source.people.map((person) => ({ id: person.id })),
       source.expenses,
+      source.payments,
     );
     if (!sumIsZero(balances)) {
       this.logger.warn('balances.sum_mismatch', { tripId });

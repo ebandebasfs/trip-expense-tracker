@@ -8,6 +8,7 @@ import { ExpenseForm } from '../../../components/expense-form';
 import { BalancesPanel } from '../../../components/balances-panel';
 import { ExpenseList } from '../../../components/expense-list';
 import { PeopleList } from '../../../components/people-list';
+import { SettleUpPanel } from '../../../components/settle-up-panel';
 import { Card, CardContent } from '../../../components/ui/card';
 import { buttonVariants } from '../../../components/ui/button';
 import {
@@ -29,7 +30,8 @@ function isNotFound(error: unknown): boolean {
 
 /**
  * Trip page (F2.R9, F3 spec People, F4 spec Expenses). Shows the trip name, then the People section,
- * then the Expenses section, then the Balances section (F5 spec). The page holds the trip's people, so
+ * then the Expenses section, then the Balances section (F5 spec), then the Settle up section (F6 spec).
+ * The page holds the trip's people, so
  * the expense form and the People section read the same list. A missing trip and another user's trip
  * both get the same not-found message. A logged-out visitor is sent to Log in by the route rules (F1.T11).
  */
@@ -180,6 +182,11 @@ export default function TripPage() {
     setBalanceVersion((version) => version + 1);
   }
 
+  // A recorded or deleted payment changes the balances, so Settle up and Balances both reload (F6.R8).
+  function handleSettleUpChanged() {
+    setBalanceVersion((version) => version + 1);
+  }
+
   return (
     <main className="mx-auto flex w-full max-w-md flex-col space-y-6 px-4 py-10">
       <Card className="w-full">
@@ -261,6 +268,10 @@ export default function TripPage() {
       )}
 
       {trip !== null && <BalancesPanel tripId={id} refreshKey={balanceVersion} />}
+
+      {trip !== null && (
+        <SettleUpPanel tripId={id} refreshKey={balanceVersion} onChanged={handleSettleUpChanged} />
+      )}
     </main>
   );
 }
