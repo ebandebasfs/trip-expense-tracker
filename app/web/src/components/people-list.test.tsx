@@ -29,6 +29,7 @@ function renderList(overrides: Partial<PeopleListProps> = {}) {
         loading={overrides.loading ?? false}
         removePerson={removePerson}
         headingRef={headingRef}
+        onChanged={overrides.onChanged}
       />
     </>,
   );
@@ -221,6 +222,31 @@ describe('PeopleList', () => {
     await waitFor(() => expect(within(rowFor('Ana')).getByText(FAILED_MESSAGE)).toBeTruthy());
     expect(screen.getByText('Ana')).toBeTruthy();
     expect(screen.queryByText(REMOVED_MESSAGE)).toBeNull();
+  });
+
+  it('F5.AC7 a successful removal calls onChanged once', async () => {
+    const onChanged = jest.fn();
+    renderList({ onChanged });
+
+    clickRemove('Ana');
+    confirmRemove();
+
+    await waitFor(() => expect(screen.getByText(REMOVED_MESSAGE)).toBeTruthy());
+    expect(onChanged).toHaveBeenCalledTimes(1);
+  });
+
+  it('F5.AC7 a failed removal does not call onChanged', async () => {
+    const onChanged = jest.fn();
+    const removePerson = jest.fn((_personId: string) =>
+      Promise.reject(new ApiError('Something went wrong. Try again.', 500, null)),
+    );
+    renderList({ removePerson, onChanged });
+
+    clickRemove('Ana');
+    confirmRemove();
+
+    await waitFor(() => expect(within(rowFor('Ana')).getByText(FAILED_MESSAGE)).toBeTruthy());
+    expect(onChanged).not.toHaveBeenCalled();
   });
 
   it('F3.AC8 an expired session shows no message and keeps the row', async () => {

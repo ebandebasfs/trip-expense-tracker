@@ -39,6 +39,7 @@ model Trip {
   createdAt DateTime @default(now())
   people    Person[]
   expenses  Expense[]
+  payments  Payment[]
 
   @@index([userId])
 }
@@ -57,6 +58,9 @@ model Person {
   // A person with an expense or share cannot be deleted (F3.R10). See the F4 Decisions log.
   expensesPaid  Expense[]
   expenseShares ExpenseShare[]
+  // Payments, as payer and as payee. Same NoAction rule as expenses (F6.R5).
+  paymentsMade     Payment[] @relation("PaymentPayer")
+  paymentsReceived Payment[] @relation("PaymentPayee")
 
   @@unique([tripId, nameKey])
   @@index([tripId])
@@ -78,6 +82,27 @@ model Expense {
 
   @@index([tripId])
   @@map("expenses")
+}
+
+model Payment {
+  id          String   @id @default(uuid())
+  tripId      String
+  trip        Trip     @relation(fields: [tripId], references: [id], onDelete: Cascade)
+  // Person who paid the settlement. Must be on the same trip, checked in the transaction (F6.T6), not in the database.
+  payerId     String
+  payer       Person   @relation("PaymentPayer", fields: [payerId], references: [id], onDelete: NoAction)
+  // Person who received the settlement. Must be a different person on the same trip (F6.T6).
+  payeeId     String
+  payee       Person   @relation("PaymentPayee", fields: [payeeId], references: [id], onDelete: NoAction)
+  // Whole cents. Always an integer, never a floating-point number.
+  amountCents Int
+  // UTC, set on insert. No update or date columns.
+  createdAt   DateTime @default(now())
+
+  @@index([tripId])
+  @@index([payerId])
+  @@index([payeeId])
+  @@map("payments")
 }
 
 model ExpenseShare {

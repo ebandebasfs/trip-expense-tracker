@@ -519,4 +519,95 @@ describe('api-client', () => {
     });
     expect(redirectToLogin).not.toHaveBeenCalled();
   });
+
+  it('F5.AC8 listBalances gets /api/trips/:id/balances same-origin and returns the balances in server order', async () => {
+    const balances = [
+      { person_id: 'p1', name: 'Sam', balance_cents: 5000 },
+      { person_id: 'p2', name: 'Alex', balance_cents: -1000 },
+    ];
+    const { client, fetchImpl } = setup(fakeResponse(200, { balances }));
+
+    const listed = await client.listBalances('trip-1');
+    expect(listed).toEqual(balances);
+    expect(listed).not.toHaveProperty('balances');
+
+    expect(fetchImpl).toHaveBeenCalledWith(
+      '/api/trips/trip-1/balances',
+      expect.objectContaining({ method: 'GET', credentials: 'same-origin', body: undefined }),
+    );
+  });
+
+  it('F5.AC8 a failed listBalances rejects with the server error code and returns no balances', async () => {
+    const { client, redirectToLogin } = setup(fakeResponse(404, { error: 'not_found' }));
+
+    const failure = await client.listBalances('trip-of-user-a').catch((error: unknown) => error);
+
+    expect(failure).toBeInstanceOf(ApiError);
+    expect(failure).toMatchObject({ status: 404, message: 'not_found', field: null });
+    expect(redirectToLogin).not.toHaveBeenCalled();
+  });
+
+  it('F6.AC5 getSettleUp gets /api/trips/:id/settle-up same-origin and returns suggestions and payments', async () => {
+    const settleUp = {
+      suggestions: [{ payer: { id: 'p2', name: 'Alex' }, payee: { id: 'p1', name: 'Sam' }, amount_cents: 1000 }],
+      payments: [{ id: 'pay1', payer: { id: 'p3', name: 'Jo' }, payee: { id: 'p1', name: 'Sam' }, amount_cents: 500 }],
+    };
+    const { client, fetchImpl } = setup(fakeResponse(200, settleUp));
+
+    await expect(client.getSettleUp('trip-1')).resolves.toEqual(settleUp);
+
+    expect(fetchImpl).toHaveBeenCalledWith(
+      '/api/trips/trip-1/settle-up',
+      expect.objectContaining({ method: 'GET', credentials: 'same-origin', body: undefined }),
+    );
+  });
+
+  it('F6.AC5 recordPayment posts the payer, payee and cents same-origin and returns the payment', async () => {
+    const payment = { id: 'pay1', payer: { id: 'p2', name: 'Alex' }, payee: { id: 'p1', name: 'Sam' }, amount_cents: 1000 };
+    const { client, fetchImpl } = setup(fakeResponse(201, { payment }));
+
+    const recorded = await client.recordPayment('trip-1', { payer_id: 'p2', payee_id: 'p1', amount_cents: 1000 });
+    expect(recorded).toEqual(payment);
+    expect(recorded).not.toHaveProperty('payment');
+
+    expect(fetchImpl).toHaveBeenCalledWith(
+      '/api/trips/trip-1/payments',
+      expect.objectContaining({
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ payer_id: 'p2', payee_id: 'p1', amount_cents: 1000 }),
+      }),
+    );
+  });
+
+  it('F6.AC6 a 409 stale_suggestion from recordPayment rejects with the server code and records nothing', async () => {
+    const { client, redirectToLogin } = setup(fakeResponse(409, { error: 'stale_suggestion' }));
+
+    await expect(
+      client.recordPayment('trip-1', { payer_id: 'p2', payee_id: 'p1', amount_cents: 1000 }),
+    ).rejects.toMatchObject({ status: 409, message: 'stale_suggestion', field: null });
+    expect(redirectToLogin).not.toHaveBeenCalled();
+  });
+
+  it('F6.AC10 deletePayment sends DELETE to /api/trips/:id/payments/:paymentId same-origin and accepts a 204', async () => {
+    const { client, fetchImpl } = setup(fakeResponse(204));
+
+    await expect(client.deletePayment('trip-1', 'pay1')).resolves.toBeUndefined();
+
+    expect(fetchImpl).toHaveBeenCalledWith(
+      '/api/trips/trip-1/payments/pay1',
+      expect.objectContaining({ method: 'DELETE', credentials: 'same-origin' }),
+    );
+  });
+
+  it('F6.AC10 a 404 payment_not_found from deletePayment rejects with the server code', async () => {
+    const { client, redirectToLogin } = setup(fakeResponse(404, { error: 'payment_not_found' }));
+
+    await expect(client.deletePayment('trip-1', 'pay9')).rejects.toMatchObject({
+      status: 404,
+      message: 'payment_not_found',
+    });
+    expect(redirectToLogin).not.toHaveBeenCalled();
+  });
 });
